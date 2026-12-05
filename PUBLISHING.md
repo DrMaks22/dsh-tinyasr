@@ -7,20 +7,21 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
 
 Короткий английский чек-лист — в конце документа.
 
-## 0. Состояние на момент подготовки (5 декабря 2026)
+## 0. Состояние (обновлено 5 декабря 2026)
 
 | Проверка | Результат |
 | --- | --- |
-| `npm view dsh-tinyasr version` | 404 — имя в npm свободно |
-| `npm whoami` | `ENEEDAUTH` — на этой машине ещё нет входа в npm |
-| GitHub CLI (`gh`) | авторизован как `DrMaks22`; репозитория `DrMaks22/dsh-tinyasr` ещё нет |
-| Установка в DSH | бандл подключён как **linked**-каталог: `plugin_manager list_bundles` показывает `source: link:/Users/…/dsh-tinyasr`, в `~/.dsh/profiles/desktop/node_modules/dsh-tinyasr` лежит симлинк на workspace |
-| Профиль Desktop | `~/.dsh/profiles/desktop`, в `dsh.profile.bundles` уже есть `dsh-tinyasr` |
-| Версия | в `package.json` выставлена `1.2.0`; последняя запись `CHANGELOG.md` — `1.11.0`, перед тегом нумерацию нужно согласовать |
-| npm-пакет | в `package.json` больше нет `private: true`, добавлены `license`, `repository`, `homepage`, `bugs`, `keywords`, `LICENSE` и `icon.png` в `files` |
+| Репозиторий | **создан**: <https://github.com/DrMaks22/dsh-tinyasr>, ветка `main`, тема `dsh-plugin` |
+| Релиз | **v1.3.0** с архивом `dsh-tinyasr.tgz` (стабильное имя для `latest/download`) |
+| CI | `test` (зелёный), `publish` (ждёт секрет `NPM_TOKEN`), `pages` (индекс плагина) |
+| DSH-индекс | <https://drmaks22.github.io/dsh-tinyasr/index.json> — проверен родным валидатором DSH |
+| Каталог | PR <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21320>, категория `voice`; ждёт проверку возраста репозитория |
+| Витрина | <https://github.com/DrMaks22/dsh-plugins> · <https://drmaks22.github.io/dsh-plugins/> |
+| npm | `npm whoami` → `ENEEDAUTH`: вход в npm ещё не выполнен, имя `dsh-tinyasr` свободно |
+| Версия | `package.json` и верхняя запись `CHANGELOG.md` — `1.3.0`, тег `v1.3.0` |
 
-Все команды ниже — примеры для копирования; они ничего не публикуют и не пушат, пока вы их не
-выполните сами.
+Разделы 2–5 ниже описывают уже выполненный сценарий: держите их как справку для повторной
+публикации (новый релиз, восстановление после сбоя) и для проверки того, что всё сделано верно.
 
 ## 1. Перед публикацией: убрать абсолютные пути и локальные данные
 
@@ -110,9 +111,9 @@ cache/
 cd ~/Documents/deepseek-harness/default-workspace/dsh-tinyasr
 git init -b main
 git add .
-git commit -m "dsh-tinyasr 1.2.0: offline tinyasr dictation for DSH"
+git commit -m "dsh-tinyasr 1.3.0: offline tinyasr dictation for DSH"
 gh repo create DrMaks22/dsh-tinyasr --public --source=. --remote=origin \
-  --description "Offline Russian/English/Ukrainian dictation for DeepSeek Harness via tinyasr"
+  --description "Offline Russian and English dictation for DeepSeek Harness via tinyasr"
 git push -u origin main
 gh repo edit --add-topic dsh-plugin,deepseek-harness,speech-to-text,dictation,russian,offline,tinyasr
 ```
@@ -138,9 +139,9 @@ gh repo edit --add-topic dsh-plugin,deepseek-harness,speech-to-text,dictation,ru
 Релизы и теги:
 
 ```sh
-git tag -a v1.2.0 -m "dsh-tinyasr 1.2.0"
-git push origin v1.2.0
-gh release create v1.2.0 --title "dsh-tinyasr 1.2.0" --notes-file CHANGELOG.md
+git tag -a v1.3.0 -m "dsh-tinyasr 1.3.0"
+git push origin v1.3.0
+gh release create v1.3.0 --title "dsh-tinyasr 1.3.0" --notes-file CHANGELOG.md
 ```
 
 Для установки без npm (GitHub-only) приложите к релизу tarball `npm pack` и укажите его в записи
@@ -194,9 +195,9 @@ npm view dsh-tinyasr version   # 404 = имя свободно (проверен
 
 ### 4.2. Версия и содержимое пакета
 
-- Версия в `package.json` — `1.2.0`. Согласуйте её с `CHANGELOG.md` (сейчас верхняя запись
-  `1.11.0`) и с тегом `v1.2.0`; при расхождении npm и GitHub будут выглядеть как разные релизы.
-  Поднять версию из командной строки: `npm version 1.2.0 --no-git-tag-version` (тег ставится
+- Версия в `package.json` — `1.3.0`. Согласуйте её с `CHANGELOG.md` (сейчас верхняя запись
+  `1.11.0`) и с тегом `v1.3.0`; при расхождении npm и GitHub будут выглядеть как разные релизы.
+  Поднять версию из командной строки: `npm version 1.3.0 --no-git-tag-version` (тег ставится
   отдельно, см. раздел 2).
 - `files` — белый список того, что реально нужно во время работы: `index.js`, `client.js`, `lib`,
   `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `icon.png`, `README.md`, `NOTICE.md`,
@@ -211,8 +212,8 @@ npm view dsh-tinyasr version   # 404 = имя свободно (проверен
 
 ```sh
 npm pack --dry-run
-npm pack && tar -tzf dsh-tinyasr-1.2.0.tgz
-rm dsh-tinyasr-1.2.0.tgz
+npm pack && tar -tzf dsh-tinyasr-1.3.0.tgz
+rm dsh-tinyasr-1.3.0.tgz
 ```
 
 ### 4.3. Публикация
@@ -230,14 +231,14 @@ npm publish --access public
 
 ### 4.4. Проверка после публикации
 
-Не доверяйте сообщению `+ dsh-tinyasr@1.2.0`. Для нового имени npm иногда оставляет на несколько
+Не доверяйте сообщению `+ dsh-tinyasr@1.3.0`. Для нового имени npm иногда оставляет на несколько
 минут `0.0.0-stage` или отдаёт `Not found` на tarball — это описано в `contributing.md`, и ревьюер
 каталога будет проверять registry. Проверяйте артефакт:
 
 ```sh
-npm view dsh-tinyasr dist-tags.latest      # должно быть 1.2.0
+npm view dsh-tinyasr dist-tags.latest      # должно быть 1.3.0
 npm view dsh-tinyasr dist.tarball           # ссылка должна скачиваться
-npm pack dsh-tinyasr@1.2.0 --dry-run
+npm pack dsh-tinyasr@1.3.0 --dry-run
 ```
 
 И установите в чистый профиль, а не только в рабочий:
@@ -369,7 +370,7 @@ GitHub, в репозитории есть `dsh.bundle`, репозиторий 
 
 ### 5.5. Порядок действий
 
-1. Опубликовать npm-пакет и убедиться, что `dist-tags.latest` = 1.2.0 и tarball скачивается.
+1. Опубликовать npm-пакет и убедиться, что `dist-tags.latest` = 1.3.0 и tarball скачивается.
 2. Создать публичный GitHub-репозиторий, добавить topic `dsh-plugin`, дождаться возраста ≥ 1 дня.
 3. Сделать fork `awesome-dsh-plugin`, положить `data/plugins/DrMaks22__dsh-tinyasr.yml`.
 4. Открыть PR с одной записью; дождаться зелёного CI; ответить на замечания.
@@ -433,7 +434,7 @@ GitHub, в репозитории есть `dsh.bundle`, репозиторий 
 
 ### Автоматизация релиза
 
-Минимально: тег `v1.2.0` и GitHub Release с заметками из `CHANGELOG.md` (команды в разделе 2).
+Минимально: тег `v1.3.0` и GitHub Release с заметками из `CHANGELOG.md` (команды в разделе 2).
 Опционально — workflow публикации по тегу:
 
 ```yaml
