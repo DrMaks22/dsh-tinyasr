@@ -48,18 +48,18 @@ icon: https://raw.githubusercontent.com/DrMaks22/dsh-tinyasr/main/icon.png
 ## 3. Описание одним абзацем
 
 **Русский.** dsh-tinyasr добавляет в DeepSeek Harness офлайн-диктовку: кнопка микрофона в поле
-ввода распознаёт готовую запись локальным движком tinyasr (модель en/ru/uk) прямо на Mac, без
+ввода распознаёт готовую запись локальным движком tinyasr прямо на Mac, без
 облака и без скачивания моделей, а необязательная правка моделью DeepSeek исправляет орфографию,
 пунктуацию, числа и написание терминов. Плагин регистрирует провайдер `tinyasr-local`, даёт
-карточку настроек с выбором языка (`auto`, `auto-uk`, `ru`, `en`, `uk`), модели правки и
+карточку настроек с выбором языка (`auto`, `ru`, `en`), модели правки и
 редактируемым глоссарием, ведёт телеметрию без текста (тайминги, язык, размеры) и поддерживает
 локальный корпус точности для замера WER.
 
 **English.** dsh-tinyasr brings offline dictation to DeepSeek Harness: the composer microphone
-button transcribes a finished recording with the local tinyasr engine (en/ru/uk model) on the
+button transcribes a finished recording with the local tinyasr engine on the
 Mac, with no network and no model downloads, while an optional DeepSeek cleanup pass fixes
 spelling, punctuation, numbers and term spelling. The plugin registers the `tinyasr-local`
-provider, ships a settings card for the recognition language (`auto`, `auto-uk`, `ru`, `en`, `uk`),
+provider, ships a settings card for the recognition language (`auto`, `ru`, `en`),
 the cleanup model and an editable glossary, and writes text-free telemetry (timings, language,
 sizes) plus an optional local accuracy corpus for WER measurements.
 

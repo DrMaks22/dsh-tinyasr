@@ -50,7 +50,7 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
       config:
         providerId: tinyasr-local
         binary: /ABSOLUTE/PATH/TO/tinyasr/target/release/tinyasr-cli
-        model: /ABSOLUTE/PATH/TO/tinyasr/models/en-ru-uk.tzf.gz
+        model: /ABSOLUTE/PATH/TO/tinyasr/models/MODEL.tzf.gz
         vad: /ABSOLUTE/PATH/TO/tinyasr/models/silero_vad.onnx.gz
         # serveBinary, cacheDir, dataDir, glossaryPath выводятся из этих путей,
         # поэтому в публичном патче их можно не дублировать.

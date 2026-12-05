@@ -7,8 +7,8 @@
   "plugins": [
     {
       "name": "dsh-tinyasr",
-      "title": "tinyasr dictation (ru/en/uk)",
-      "description": "Offline Russian, English and Ukrainian dictation for the DeepSeek Harness composer, powered by the local tinyasr recognizer with an optional model cleanup pass.",
+      "title": "tinyasr dictation (ru/en)",
+      "description": "Offline Russian and English dictation for the DeepSeek Harness composer, powered by the local tinyasr recognizer with an optional model cleanup pass. Other CIS languages can be added later.",
       "icon": "icon.png",
       "author": "DrMaks22",
       "homepage": "https://github.com/DrMaks22/dsh-tinyasr#readme",
@@ -17,12 +17,12 @@
       },
       "versions": [
         {
-          "version": "1.2.0",
-          "publishTimestamp": 1796501703,
+          "version": "1.3.0",
+          "publishTimestamp": 1796503940,
           "source": {
             "type": "git",
             "url": "https://github.com/DrMaks22/dsh-tinyasr",
-            "commit": "007ea8f479aa2ed51284567a9dee06c7082ea846"
+            "commit": "a26392048b03883e61c7f596de5df23199be7fd7"
           }
         }
       ]

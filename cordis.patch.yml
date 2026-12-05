@@ -7,6 +7,8 @@
 # Paths below point at a checkout of https://github.com/dkaraush/tinyasr that was
 # built with `cargo build --release` (binaries in `target/release`) and whose
 # models were downloaded by its `download-models` helper into `models/`.
+# The model file name depends on the tinyasr release; point `model` at it (a
+# symlink such as models/tinyasr.tzf.gz keeps the configuration readable).
 # Override them through the plugin configuration card or the plugin config in
 # `~/.dsh/profiles/<profile>/` instead of editing this file on every machine.
 - insert:
@@ -30,7 +32,7 @@
         # Absolute paths to the two native binaries and the two model files.
         binary: /opt/tinyasr/target/release/tinyasr-cli
         serveBinary: /opt/tinyasr/target/release/tinyasr-serve
-        model: /opt/tinyasr/models/en-ru-uk.tzf.gz
+        model: /opt/tinyasr/models/tinyasr.tzf.gz
         vad: /opt/tinyasr/models/silero_vad.onnx.gz
         cacheDir: ~/.dsh/tinyasr/cache
         dataDir: ~/.dsh/tinyasr/data

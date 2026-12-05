@@ -3,7 +3,7 @@
  *
  * Registers the `tinyasr-local` recognizer with `ctx.speechToText`, so the
  * voice-input microphone button transcribes a finished recording with the
- * tinyasr library (en/ru/uk Zipformer model) running natively on this Mac,
+ * tinyasr library (multilingual Zipformer model) running natively on this Mac,
  * entirely offline. An optional DeepSeek pass then fixes spelling and
  * punctuation without changing the meaning.
  *
@@ -38,7 +38,7 @@ function expandPath(value) {
 export const inject = ['speechToText']
 
 /** Language hints the provider accepts; `auto` decodes in the configured `autoLanguages`. */
-const LANGUAGES = ['auto', 'auto-uk', 'ru', 'en', 'uk']
+const LANGUAGES = ['auto', 'ru', 'en']
 
 const MAX_STDOUT_BYTES = 4 * 1024 * 1024
 const MAX_STDERR_BYTES = 64 * 1024
@@ -112,7 +112,7 @@ export class TinyAsrProvider {
     this.id = config.providerId
     this.info = {
       id: config.providerId,
-      name: 'tinyasr (local, ru/en/uk)',
+      name: 'tinyasr (local, offline)',
       location: 'host-local',
       languages: LANGUAGES,
     }
@@ -336,7 +336,6 @@ export class TinyAsrProvider {
   /** Map a UI language hint to the CLI list; `auto` never silently includes Ukrainian. */
   languagesFor(language) {
     if (language === 'auto') return this.config.autoLanguages.join(',')
-    if (language === 'auto-uk') return [...this.config.autoLanguages, 'uk'].join(',')
     return language
   }
 
@@ -470,7 +469,7 @@ export function apply(ctx, config) {
   const autoLanguages = Array.isArray(config?.autoLanguages) && config.autoLanguages.length > 0
     ? config.autoLanguages : ['ru', 'en']
   for (const code of autoLanguages) {
-    if (!LANGUAGES.includes(code) || code === 'auto') throw new Error('dsh-tinyasr: autoLanguages may only name ru, en or uk')
+    if (!LANGUAGES.includes(code) || code === 'auto') throw new Error('dsh-tinyasr: autoLanguages may only name ru or en')
   }
   const dataDir = expandPath(config?.dataDir ?? join(dirname(String(config?.cacheDir ?? config?.model ?? '')), 'data'))
   const resolved = {

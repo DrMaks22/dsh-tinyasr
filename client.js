@@ -48,7 +48,6 @@ window.__ModuleLoader__.load({
       auto: 'авто (русский, английский)',
       ru: 'русский',
       en: 'английский',
-      uk: 'украинский',
       polish: 'Правка текста моделью DeepSeek',
       polishHint: 'Орфография, пунктуация, термины и числа. При ошибке остаётся исходная расшифровка.',
       glossary: 'Глоссарий терминов',
@@ -84,12 +83,10 @@ window.__ModuleLoader__.load({
       addTitle: 'Новый термин',
       languageHint: 'Авто определяет язык по записи. Фиксированный язык быстрее и точнее.',
       engineIdle: 'Ещё не проверяли',
-      sAuto: 'Авто', sRu: 'Русский', sEn: 'Английский', sUk: 'Украинский',
+      sAuto: 'Авто', sRu: 'Русский', sEn: 'Английский',
       optAuto: 'Русский + английский',
-      optAutoUk: 'Русский + английский + украинский',
       optRu: 'Только русский',
       optEn: 'Только английский',
-      optUk: 'Только украинский',
       fromLabel: 'Если слышно так',
       toLabel: 'Писать так',
       modelTitle: 'Модель правки',
@@ -117,7 +114,6 @@ window.__ModuleLoader__.load({
       auto: 'auto (Russian, English)',
       ru: 'Russian',
       en: 'English',
-      uk: 'Ukrainian',
       polish: 'DeepSeek text cleanup',
       polishHint: 'Spelling, punctuation, terms and numbers. Any failure keeps the original transcript.',
       glossary: 'Term glossary',
@@ -361,7 +357,7 @@ window.__ModuleLoader__.load({
       const visible = [...groups.entries()]
         .filter(([written, heard]) => needle === '' || written.toLowerCase().includes(needle) || heard.some(item => item.toLowerCase().includes(needle)))
         .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-      const languages = [['auto', t('optAuto')], ['auto-uk', t('optAutoUk')], ['ru', t('optRu')], ['en', t('optEn')], ['uk', t('optUk')]]
+      const languages = [['auto', t('optAuto')], ['ru', t('optRu')], ['en', t('optEn')]]
 
       const groupRow = ([written, heard]) => {
         const isOpen = needle !== '' || expanded[written] === true

@@ -21,8 +21,8 @@ const index = {
   plugins: [
     {
       name: manifest.name,
-      title: 'tinyasr dictation (ru/en/uk)',
-      description: 'Offline Russian, English and Ukrainian dictation for the DeepSeek Harness composer, powered by the local tinyasr recognizer with an optional model cleanup pass.',
+      title: 'tinyasr dictation (ru/en)',
+      description: 'Offline Russian and English dictation for the DeepSeek Harness composer, powered by the local tinyasr recognizer with an optional model cleanup pass. Other CIS languages can be added later.',
       icon: 'icon.png',
       author: 'DrMaks22',
       homepage: `${repository}#readme`,

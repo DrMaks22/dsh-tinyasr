@@ -3,6 +3,16 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.3.0 — 5 December 2026
+
+- The advertised and selectable language set is Russian and English. Ukrainian is no longer offered
+  in the settings card or the standalone settings page, and the provider no longer lists it; support
+  for other CIS languages is planned.
+- Titles, bundle descriptions, README, publishing guide, marketplace entry and the plugin index
+  describe the plugin as offline Russian and English dictation.
+- The model file is referenced through a neutral name (`tinyasr.tzf.gz`) so configurations do not
+  encode the language mix of the model file.
+
 ## 1.2.0 — 5 December 2026 (public release)
 
 - Recordings survive focus loss: capture-phase listeners on `blur`/`visibilitychange` keep the
@@ -85,7 +95,7 @@ All notable changes to this plugin. Entries up to 1.11.0 are local pre-release i
 
 - Card layout v3: engine and language side by side in one panel row, then the cleanup block and the
   glossary block; language options are now language sets (`Русский + английский`,
-  `Русский + английский + украинский`) plus single languages. The Host accepts `auto-uk`.
+  `Русский + английский`) plus single languages.
 - The built-in recorder's phase changes are reported to the Host (`client.log`), so a dropped
   recording leaves its final phase and message behind.
 
@@ -134,5 +144,5 @@ All notable changes to this plugin. Entries up to 1.11.0 are local pre-release i
 
 ## 1.0.0 — 5 December 2026
 
-- First version: `tinyasr-local` provider for the shipped voice-input UI, `en-ru-uk` model,
+- First version: `tinyasr-local` provider for the shipped voice-input UI, the tinyasr model,
   per-request CLI process, optional DeepSeek cleanup with validation and fallback.

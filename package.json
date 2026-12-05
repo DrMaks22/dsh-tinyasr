@@ -1,9 +1,9 @@
 {
   "name": "dsh-tinyasr",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "main": "./index.js",
-  "description": "Offline Russian, English and Ukrainian dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with an optional DeepSeek cleanup pass.",
+  "description": "Offline Russian and English dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with an optional model cleanup pass.",
   "license": "GPL-3.0-or-later",
   "author": "DrMaks22",
   "repository": {
@@ -19,9 +19,9 @@
     "deepseek-harness",
     "speech-to-text",
     "dictation",
-    "russian",
     "offline",
-    "tinyasr"
+    "tinyasr",
+    "russian"
   ],
   "exports": {
     ".": "./index.js",

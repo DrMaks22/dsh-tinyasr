@@ -2,14 +2,14 @@
 
 Локальное распознавание речи для Web-интерфейса DeepSeek Harness (DSH): микрофон в поле ввода
 превращает запись в текст прямо на этом Mac через [tinyasr](https://github.com/dkaraush/tinyasr),
-без облака и без загрузки моделей. Русский, английский и украинский. Опциональная правка текста
+без облака и без загрузки моделей. Русский и английский; другие языки СНГ можно добавить позже. Опциональная правка текста
 моделью DeepSeek — только орфография, пунктуация и термины.
 
 Витрина всех плагинов автора: [DrMaks22/dsh-plugins](https://github.com/DrMaks22/dsh-plugins) · [страница](https://drmaks22.github.io/dsh-plugins/).
 
 **English summary:** an offline speech-to-text bundle for the DSH Web GUI. It registers the
 `tinyasr-local` provider, so the composer's microphone button transcribes a finished recording
-with a locally built tinyasr binary (en/ru/uk model), then optionally cleans the transcript with a
+with a locally built tinyasr binary, then optionally cleans the transcript with a
 connected DeepSeek model. Audio never leaves the machine unless you enable cleanup, which sends
 the recognized text (not audio) to the model you choose. GPL-3.0-or-later.
 
@@ -18,7 +18,7 @@ the recognized text (not audio) to the model you choose. GPL-3.0-or-later.
 - Кнопка микрофона в поле ввода — штатный UI DSH, плагин его не заменяет: запись идёт через
   встроенный рекордер, готовая запись уходит в провайдер `tinyasr-local`.
 - Локальное распознавание: один провайдер `tinyasr-local` поверх нативного `tinyasr-cli`, модель
-  `en-ru-uk` (63M), пунктуация, регистр и тайм-коды; сеть не используется.
+  модель tinyasr (63M), пунктуация, регистр и тайм-коды; сеть не используется.
 - Карточка настроек в деталях бандла (**Plugins → dsh-tinyasr**) из четырёх блоков: движок,
   язык, правка DeepSeek и глоссарий.
 - Опциональная правка расшифровки моделью DeepSeek: орфография, пунктуация, числа и написание
@@ -35,13 +35,13 @@ the recognized text (not audio) to the model you choose. GPL-3.0-or-later.
 
 ### 1. Соберите tinyasr и положите модели
 
-Нужен checkout [tinyasr](https://github.com/dkaraush/tinyasr) и модели `en-ru-uk` и Silero VAD:
+Нужен checkout [tinyasr](https://github.com/dkaraush/tinyasr) и модель tinyasr и Silero VAD:
 
 ```sh
 cd tinyasr
 cargo build --release --bin tinyasr-cli --bin tinyasr-serve
 ls target/release/tinyasr-cli target/release/tinyasr-serve
-ls models/en-ru-uk.tzf.gz models/silero_vad.onnx.gz
+ls models/*.tzf.gz models/silero_vad.onnx.gz
 ```
 
 Бинарники и модели остаются локальными: плагин их не распространяет (см. [NOTICE.md](NOTICE.md)).
@@ -55,7 +55,7 @@ ls models/en-ru-uk.tzf.gz models/silero_vad.onnx.gz
 dsh plugin --profile <profile> add git+https://github.com/DrMaks22/dsh-tinyasr.git
 
 # из приложенного к релизу архива
-dsh plugin --profile <profile> add https://github.com/DrMaks22/dsh-tinyasr/releases/download/v1.2.0/dsh-tinyasr-1.2.0.tgz
+dsh plugin --profile <profile> add https://github.com/DrMaks22/dsh-tinyasr/releases/latest/download/dsh-tinyasr.tgz
 
 # после публикации в npm
 dsh plugin --profile <profile> add dsh-tinyasr
@@ -79,7 +79,7 @@ dsh plugin --profile <profile> add dsh-tinyasr
     providerId: tinyasr-local
     binary: /ABSOLUTE/PATH/TO/tinyasr/target/release/tinyasr-cli
     serveBinary: /ABSOLUTE/PATH/TO/tinyasr/target/release/tinyasr-serve
-    model: /ABSOLUTE/PATH/TO/tinyasr/models/en-ru-uk.tzf.gz
+    model: /ABSOLUTE/PATH/TO/tinyasr/models/MODEL.tzf.gz
     vad: /ABSOLUTE/PATH/TO/tinyasr/models/silero_vad.onnx.gz
     cacheDir: /ABSOLUTE/PATH/TO/tinyasr/cache
     dataDir: /ABSOLUTE/PATH/TO/tinyasr/data
@@ -106,11 +106,11 @@ dsh plugin --profile <profile> add dsh-tinyasr
 | Поле | Смысл |
 | --- | --- |
 | `binary`, `serveBinary` | Абсолютные пути к `tinyasr-cli` и `tinyasr-serve`. |
-| `model`, `vad` | Абсолютные пути к модели `en-ru-uk` и Silero VAD; gzip-модели распаковываются один раз в `cacheDir`. |
+| `model`, `vad` | Абсолютные пути к модель tinyasr и Silero VAD; gzip-модели распаковываются один раз в `cacheDir`. |
 | `threads`, `beam` | Потоки декодера и ширина луча (4 = второй проход, рекомендованный баланс). |
 | `resident` | Держать один процесс `tinyasr-serve` между записями вместо запуска на каждую. |
 | `strategy` | `ru-first` (по умолчанию): декодировать русский, пробовать английский только если русская расшифровка пуста или слишком скудна. `auto` — один многоязычный проход. |
-| `autoLanguages` | Языки многоязычного прохода `auto` (по умолчанию `ru, en`; украинский исключён намеренно). |
+| `autoLanguages` | Языки многоязычного прохода `auto` (по умолчанию `ru, en`). |
 | `primaryLanguage`, `fallbackLanguage` | Языки стратегии `ru-first`. |
 | `polish` | Правка расшифровки моделью DeepSeek (включена по умолчанию). |
 | `polishProvider`, `polishModel` | `auto` — модель текущей сессии; можно указать любую подключённую к Harness пару провайдер/модель. |
@@ -120,11 +120,9 @@ dsh plugin --profile <profile> add dsh-tinyasr
 | `glossaryPath` | JSON-файл `«как услышано» → «как надо»`; перечитывается при изменении и работает как замены и как подсказки модели. |
 | `telemetry` | Одна JSON-строка на диктовку в `events.jsonl`: тайминги, язык, размеры, изменила ли правка текст — без текста расшифровки. |
 
-**Язык** выбирается в карточке: `auto` (русский + английский), `auto-uk` (русский + английский
-+ украинский), `ru`, `en`, `uk`. Фиксированный язык быстрее и точнее: `auto` декодирует примерно
-вдвое дороже. Украинский по умолчанию не входит в `auto`, потому что общая лексика русской и
-украинской частей модели часто переключает русскую запись целиком в украинский; выберите `uk`
-или `auto-uk`, чтобы диктовать по-украински. Для `auto` действует стратегия `ru-first`: один многоязычный проход
+**Язык** выбирается в карточке: `auto` (русский + английский), `ru`, `en`. Фиксированный язык
+быстрее и точнее: `auto` декодирует примерно вдвое дороже. Для `auto` действует стратегия
+`ru-first`: один многоязычный проход
 переводил на английский 2 из 20 реальных русских записей, а `ru-first` снизил WER корпуса с
 11,6 % до 1,7 %.
 
@@ -151,7 +149,7 @@ dsh plugin --profile <profile> add dsh-tinyasr
 
 ## Производительность
 
-Замеры на MacBook M1 Pro: `threads: 4`, `beam: 4`, локальная модель `en-ru-uk`, резидентный
+Замеры на MacBook M1 Pro: `threads: 4`, `beam: 4`, локальная модель tinyasr, резидентный
 процесс. Цифры зависят от машины, длины записи и выбранной модели правки.
 
 | Показатель | Значение |
@@ -167,7 +165,7 @@ dsh plugin --profile <profile> add dsh-tinyasr
 - DeepSeek Harness 0.2.x (проверено на 0.2.2-rc.5). Плагин использует штатные пакеты
   `@deepseek-ai/dsh-experimental-*`, которые должен предоставить сам Host.
 - Бинарники `tinyasr-cli` и, для резидентного режима, `tinyasr-serve`.
-- Модели `en-ru-uk.tzf.gz` и `silero_vad.onnx.gz` (GPL-3.0, локально; в npm-пакет не входят).
+- Модели tinyasr и `silero_vad.onnx.gz` (GPL-3.0, локально; в npm-пакет не входят).
 
 ## Ограничения
 

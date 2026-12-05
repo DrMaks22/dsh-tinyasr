@@ -86,7 +86,7 @@ test('settings card renders without a request loop', async () => {
   const requests = []
   const state = {
     selection: { providerId: 'tinyasr-local', language: 'auto' },
-    providers: [{ id: 'tinyasr-local', name: 'tinyasr', languages: ['auto', 'ru', 'en', 'uk'] }],
+    providers: [{ id: 'tinyasr-local', name: 'tinyasr', languages: ['auto', 'ru', 'en'] }],
     settings: {}, glossary: {}, readiness: { binary: true, serve: true, model: true, vad: true },
     client: undefined, resident: true, autoLanguages: ['ru', 'en'], strategy: 'ru-first',
   }
