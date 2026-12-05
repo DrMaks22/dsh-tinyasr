@@ -47,8 +47,9 @@
         primaryLanguage: ru
         fallbackLanguage: en
         polish: true
-        polishProvider: auto
-        polishModel: auto
+        # Product default for the cleanup pass; any connected pair can be chosen in the card.
+        polishProvider: deepseek-account
+        polishModel: deepseek-flash
         polishTimeoutMs: 6000
         polishMaxTokens: 3000
         terms:

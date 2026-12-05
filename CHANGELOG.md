@@ -3,6 +3,14 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.6.0 — 6 December 2026
+
+- The cleanup model is an explicit choice, not the chat's model: the default is
+  `deepseek-account/deepseek-flash`, and the card lists every model the connected providers
+  advertise (`GET /api/tinyasr/models`) in a dropdown with **Apply** and **Reset**. Working with
+  another model in the chat no longer changes dictation cleanup.
+- Reset returns to DeepSeek Flash, not to the session model.
+
 ## 1.5.0 — 6 December 2026
 
 - The cleanup model picker is back in the settings card: it shows the session default and lets you

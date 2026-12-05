@@ -17,7 +17,7 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
 | DSH-индекс | <https://drmaks22.github.io/dsh-tinyasr/index.json> — проверен родным валидатором DSH |
 | Каталог | PR <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21320>, категория `voice`; ждёт проверку возраста репозитория |
 | Витрина | <https://github.com/DrMaks22/dsh-plugins> · <https://drmaks22.github.io/dsh-plugins/> |
-| npm | опубликован `dsh-tinyasr@1.4.0` (первый релиз проходит через staged publishing и подтверждается 2FA) |
+| npm | опубликован `dsh-tinyasr@1.6.0` (первый релиз проходит через staged publishing и подтверждается 2FA) |
 | Версия | `package.json` и верхняя запись `CHANGELOG.md` — `1.3.0`, тег `v1.3.0` |
 
 Разделы 2–5 ниже описывают уже выполненный сценарий: держите их как справку для повторной

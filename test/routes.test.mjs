@@ -16,9 +16,23 @@ async function harness() {
     register({ path, handler }) { handlers.set(path, handler); return () => handlers.delete(path) },
     getOrigin() { return 'http://127.0.0.1:1' },
   }
+  const llm = {
+    listProviders: () => ([
+      { id: 'deepseek-account', name: 'DeepSeek' },
+      { id: 'openai-codex', name: 'Codex' },
+      { id: 'broken-provider', name: 'Broken' },
+    ]),
+    registration: (id) => {
+      if (id === 'broken-provider') throw new Error('no adapter registered')
+      const models = id === 'deepseek-account'
+        ? [{ id: 'deepseek-flash', name: 'DeepSeek Flash' }, { id: 'deepseek-pro', name: 'DeepSeek Pro' }]
+        : [{ id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' }]
+      return { adapter: { listModels: async () => models } }
+    },
+  }
   const ctx = {
     logger: { warn() {} },
-    get: (name) => (name === 'webServer' ? webServer : undefined),
+    get: (name) => (name === 'webServer' ? webServer : name === 'llm' ? llm : undefined),
     speechToText: {
       snapshot: () => ({
         selection: { providerId: 'tinyasr-local', language: 'auto' },
@@ -85,6 +99,18 @@ test('state reports the provider, languages and readiness', async () => {
   assert.deepEqual(json.providers[0].languages, ['auto', 'auto-uk', 'ru', 'en', 'uk'])
   assert.deepEqual(json.readiness, { binary: false, serve: false, model: false, vad: false })
   assert.deepEqual(json.settings, {})
+})
+
+test('models lists the connected providers and survives a broken one', async () => {
+  const { handlers } = await harness()
+  const { status, json } = await call(handlers, `${PREFIX}/models`)
+  assert.equal(status, 200)
+  assert.deepEqual(json.models.map(entry => `${entry.provider}/${entry.model}`), [
+    'deepseek-account/deepseek-flash',
+    'deepseek-account/deepseek-pro',
+    'openai-codex/gpt-6.1-sol',
+  ])
+  assert.equal(json.models[0].providerName, 'DeepSeek')
 })
 
 test('settings persist polish and a cleanup model pair', async () => {

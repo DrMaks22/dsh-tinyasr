@@ -92,12 +92,10 @@ window.__ModuleLoader__.load({
       fromLabel: 'Если слышно так',
       toLabel: 'Писать так',
       modelTitle: 'Модель правки',
-      modelAuto: 'Как в сессии — по умолчанию',
-      modelProvider: 'Провайдер, например deepseek-account',
-      modelName: 'Модель, например deepseek-flash',
+      modelEmpty: 'Модели не найдены — проверьте, что провайдеры подключены.',
       modelApply: 'Применить',
       modelReset: 'Сбросить',
-      modelHint: 'Любая модель, подключённая к Harness. По умолчанию — модель текущей сессии.',
+
       micStart: 'Начать запись',
       micStop: 'Остановить запись',
       micBusy: 'Расшифровка…',
@@ -160,12 +158,10 @@ window.__ModuleLoader__.load({
       fromLabel: 'Heard as',
       toLabel: 'Write as',
       modelTitle: 'Cleanup model',
-      modelAuto: 'Session default',
-      modelProvider: 'Provider, e.g. deepseek-account',
-      modelName: 'Model, e.g. deepseek-flash',
+      modelEmpty: 'No models found — check that providers are connected.',
       modelApply: 'Apply',
       modelReset: 'Reset',
-      modelHint: 'Any model connected to Harness. The session default is used unless set.',
+
       micStart: 'Start recording',
       micStop: 'Stop recording',
       micBusy: 'Transcribing…',
@@ -291,15 +287,21 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(false)
       const [query, setQuery] = React.useState('')
       const [expanded, setExpanded] = React.useState({})
-      const [modelOpen, setModelOpen] = React.useState(false)
-      const [providerText, setProviderText] = React.useState('')
-      const [modelText, setModelText] = React.useState('')
+      const [models, setModels] = React.useState([])
+      const [modelChoice, setModelChoice] = React.useState('')
 
       const read = React.useCallback(async () => {
-        const response = await fetch('/api/tinyasr/state', { credentials: 'same-origin' })
+        const [response, modelsResponse] = await Promise.all([
+          fetch('/api/tinyasr/state', { credentials: 'same-origin' }),
+          fetch('/api/tinyasr/models', { credentials: 'same-origin' }).catch(() => undefined),
+        ])
         if (response.status === 401 || response.status === 403) throw new Error('unauthorized')
         if (!response.ok) throw new Error(`${response.status}`)
         setState(await response.json())
+        if (modelsResponse !== undefined && modelsResponse.ok) {
+          const payload = await modelsResponse.json().catch(() => ({}))
+          setModels(Array.isArray(payload.models) ? payload.models : [])
+        }
       }, [])
 
       React.useEffect(() => {
@@ -429,8 +431,16 @@ window.__ModuleLoader__.load({
         }, ...languages.map(([value, label]) => h('option', { key: value, value }, label))),
       }
 
-      const polishProvider = settings.polishProvider ?? 'auto'
-      const polishModel = settings.polishModel ?? 'auto'
+      const defaultPair = state.polishDefault ?? { provider: 'auto', model: 'auto' }
+      const chosen = settings.polishProvider !== undefined && settings.polishProvider !== 'auto'
+        ? { provider: settings.polishProvider, model: settings.polishModel }
+        : defaultPair
+      const pairKey = (pair) => `${pair.provider}||${pair.model}`
+      const options = [...models]
+      if (chosen.provider !== 'auto' && !options.some(option => option.provider === chosen.provider && option.model === chosen.model)) {
+        options.unshift({ provider: chosen.provider, model: chosen.model, name: chosen.model, providerName: chosen.provider })
+      }
+      const activeChoice = modelChoice === '' ? pairKey(chosen) : modelChoice
       const polishControl = {
         head: h('button', {
           type: 'button', role: 'switch', 'aria-checked': polishOn, 'aria-label': t('polish'),
@@ -438,41 +448,30 @@ window.__ModuleLoader__.load({
           onClick: () => { void send('/api/tinyasr/settings', { polish: !polishOn }) },
         }, h('span', { className: 'tasr-knob' })),
         body: h('div', { className: 'tasr-model' },
-          h('button', {
-            type: 'button', className: 'tasr-link', disabled: !polishOn,
-            onClick: () => {
-              const next = !modelOpen
-              setModelOpen(next)
-              if (next) {
-                setProviderText(polishProvider === 'auto' ? '' : polishProvider)
-                setModelText(polishModel === 'auto' ? '' : polishModel)
-              }
-            },
-          }, polishProvider === 'auto' ? t('modelAuto') : `${polishProvider} / ${polishModel}`),
-          modelOpen && h('div', { className: 'tasr-field' },
-            h('input', {
-              className: 'tasr-input', placeholder: t('modelProvider'), value: providerText,
-              disabled: !polishOn, onChange: event => setProviderText(event.target.value),
-            }),
-            h('input', {
-              className: 'tasr-input', placeholder: t('modelName'), value: modelText,
-              disabled: !polishOn, onChange: event => setModelText(event.target.value),
-            }),
-            h('div', { style: { display: 'flex', gap: '8px' } },
-              h('button', {
-                type: 'button', className: 'tasr-btn tasr-btn-primary', disabled: !polishOn,
-                onClick: () => {
-                  void send('/api/tinyasr/settings', {
-                    polishProvider: providerText.trim() === '' ? 'auto' : providerText.trim(),
-                    polishModel: modelText.trim() === '' ? 'auto' : modelText.trim(),
-                  })
-                },
-              }, t('modelApply')),
-              h('button', {
-                type: 'button', className: 'tasr-btn', disabled: !polishOn,
-                onClick: () => { void send('/api/tinyasr/settings', { polishProvider: 'auto', polishModel: 'auto' }) },
-              }, t('modelReset'))),
-            h('p', { className: 'tasr-note' }, t('modelHint'))))
+          h('label', { className: 'tasr-label', for: 'tasr-model' }, t('modelTitle')),
+          h('select', {
+            id: 'tasr-model', className: 'tasr-input tasr-select', value: activeChoice, disabled: !polishOn,
+            onChange: event => setModelChoice(event.target.value),
+          }, ...options.map(option => h('option', {
+            key: `${option.provider}||${option.model}`, value: `${option.provider}||${option.model}`,
+          }, `${option.name ?? option.model} — ${option.providerName ?? option.provider}`))),
+          options.length === 0 && h('p', { className: 'tasr-note' }, t('modelEmpty')),
+          h('div', { style: { display: 'flex', gap: '8px' } },
+            h('button', {
+              type: 'button', className: 'tasr-btn tasr-btn-primary', disabled: !polishOn || models.length === 0,
+              onClick: () => {
+                const [provider, model] = activeChoice.split('||')
+                if (provider === undefined || model === undefined) return
+                void send('/api/tinyasr/settings', { polishProvider: provider, polishModel: model })
+              },
+            }, t('modelApply')),
+            h('button', {
+              type: 'button', className: 'tasr-btn', disabled: !polishOn,
+              onClick: () => {
+                setModelChoice('')
+                void send('/api/tinyasr/settings', { polishProvider: defaultPair.provider, polishModel: defaultPair.model })
+              },
+            }, t('modelReset'))))
       }
 
       const glossaryControl = {
