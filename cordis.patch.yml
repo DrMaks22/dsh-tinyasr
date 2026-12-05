@@ -1,0 +1,56 @@
+# Public template for `dsh-tinyasr`.
+#
+# Copy this file over `cordis.patch.yml` before publishing or installing on
+# another machine: the working file in this repository carries absolute paths of
+# the machine it was developed on, and those must never ship.
+#
+# Paths below point at a checkout of https://github.com/dkaraush/tinyasr that was
+# built with `cargo build --release` (binaries in `target/release`) and whose
+# models were downloaded by its `download-models` helper into `models/`.
+# Override them through the plugin configuration card or the plugin config in
+# `~/.dsh/profiles/<profile>/` instead of editing this file on every machine.
+- insert:
+    - id: speech-to-text
+      name: '@deepseek-ai/dsh-experimental-speech-to-text'
+      config:
+        defaultProvider: tinyasr-local
+        language: auto
+    - id: api-speech-to-text
+      name: '@deepseek-ai/dsh-experimental-api-speech-to-text'
+      config:
+        # Longer than the built-in 120 s default: dictations often run longer.
+        maxDurationSeconds: 300
+        maxAudioBytes: 16777216
+    - id: ui-voice-input
+      name: '@deepseek-ai/dsh-experimental-client-ui-voice-input'
+    - id: tinyasr-speech-to-text
+      name: dsh-tinyasr
+      config:
+        providerId: tinyasr-local
+        # Absolute paths to the two native binaries and the two model files.
+        binary: /opt/tinyasr/target/release/tinyasr-cli
+        serveBinary: /opt/tinyasr/target/release/tinyasr-serve
+        model: /opt/tinyasr/models/en-ru-uk.tzf.gz
+        vad: /opt/tinyasr/models/silero_vad.onnx.gz
+        cacheDir: ~/.dsh/tinyasr/cache
+        dataDir: ~/.dsh/tinyasr/data
+        glossaryPath: ~/.dsh/tinyasr/data/glossary.json
+        telemetry: true
+        threads: 4
+        beam: 4
+        # One resident process keeps the models loaded between takes.
+        resident: true
+        autoLanguages: [ru, en]
+        strategy: ru-first
+        primaryLanguage: ru
+        fallbackLanguage: en
+        polish: true
+        polishProvider: auto
+        polishModel: auto
+        polishTimeoutMs: 6000
+        polishMaxTokens: 3000
+        terms:
+          - tinyasr
+          - DeepSeek Harness
+          - DeepSeek
+          - Zipformer

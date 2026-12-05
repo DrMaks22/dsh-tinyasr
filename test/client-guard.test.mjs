@@ -1,0 +1,64 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+/**
+ * Reproduces the Client runtime's service allowlist: a plugin may read only the
+ * services it declares in `inject`. Proves that the client half touches nothing
+ * else, and that a missing locale declaration degrades instead of parking apply.
+ */
+const fakeReact = {
+  createElement: (type, props, ...children) => ({ type, props, children }),
+  useState: value => [value, () => {}],
+  useEffect: () => {},
+  useCallback: fn => fn,
+  useRef: value => ({ current: value }),
+  Fragment: 'Fragment',
+}
+
+function guardedContext(declared) {
+  const allowed = new Set(declared)
+  const slots = {
+    inject: (_name, callback) => { callback(); return () => {} },
+    register: () => () => {},
+  }
+  const services = { slots, locale: { register: () => () => {} } }
+  return new Proxy({}, {
+    get(_target, property) {
+      if (typeof property === 'symbol') return undefined
+      if (!allowed.has(property)) throw new Error(`service "${String(property)}" is not declared by your plugin`)
+      return services[property]
+    },
+  })
+}
+
+test('client half stays inside its declared services and degrades without locale', async () => {
+  const beacons = []
+  let loaded
+  const previousWindow = globalThis.window
+  const previousFetch = globalThis.fetch
+  globalThis.window = { __ModuleLoader__: { load: ({ factory }) => { loaded = factory((name) => {
+    if (name === 'react') return fakeReact
+    throw new Error(`unexpected import ${name}`)
+  }) } } }
+  globalThis.fetch = async (url) => { beacons.push(String(url)); return { ok: true, status: 204, json: async () => ({}) } }
+  try {
+    await import('../client.js')
+    assert.equal(typeof loaded.apply, 'function')
+
+    const registrations = []
+    const full = guardedContext(['slots', 'locale'])
+    full.slots.register = options => { registrations.push(options.name); return () => {} }
+    loaded.apply(full)
+    assert.deepEqual(registrations, ['plugins.bundle.config'])
+    assert.ok(beacons.some(url => url.includes('phase=applied')), 'apply reported success')
+
+    const narrowRegistrations = []
+    const narrow = guardedContext(['slots'])
+    narrow.slots.register = options => { narrowRegistrations.push(options.name); return () => {} }
+    loaded.apply(narrow)
+    assert.deepEqual(narrowRegistrations, ['plugins.bundle.config'], 'degrades when locale is undeclared')
+  } finally {
+    globalThis.window = previousWindow
+    globalThis.fetch = previousFetch
+  }
+})

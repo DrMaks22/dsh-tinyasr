@@ -1,0 +1,69 @@
+{
+  "name": "dsh-tinyasr",
+  "version": "1.2.0",
+  "type": "module",
+  "main": "./index.js",
+  "description": "Offline Russian, English and Ukrainian dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with an optional DeepSeek cleanup pass.",
+  "license": "GPL-3.0-or-later",
+  "author": "DrMaks22",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DrMaks22/dsh-tinyasr.git"
+  },
+  "homepage": "https://github.com/DrMaks22/dsh-tinyasr#readme",
+  "bugs": {
+    "url": "https://github.com/DrMaks22/dsh-tinyasr/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "speech-to-text",
+    "dictation",
+    "russian",
+    "offline",
+    "tinyasr"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "cordis.patch.example.yml",
+    "locale/*.json",
+    "icon.svg",
+    "icon.png",
+    "README.md",
+    "NOTICE.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "prepack": "node scripts/prepack.mjs",
+    "postpack": "node scripts/postpack.mjs"
+  }
+}

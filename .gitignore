@@ -1,0 +1,12 @@
+# Local machine state — never commit.
+cordis.patch.yml.local
+*.corrupt-*
+*.tgz
+
+# Captured audio, telemetry and the local corpus stay on the machine.
+data/
+corpus/
+
+# Editor and OS noise.
+.DS_Store
+node_modules/
