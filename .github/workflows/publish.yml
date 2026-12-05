@@ -36,6 +36,12 @@ jobs:
             exit 0
           fi
           npm publish --access public
+          version=$(node -p "require('./package.json').version")
+          sleep 10
+          live=$(npm view dsh-tinyasr dist-tags.latest 2>/dev/null || true)
+          if [ "$live" != "$version" ]; then
+            echo "::warning::dsh-tinyasr@$version is staged and waits for a maintainer approval with 2FA at https://www.npmjs.com/package/dsh-tinyasr"
+          fi
       - name: Attach the package to the release
         env:
           GH_TOKEN: ${{ github.token }}
