@@ -5,6 +5,8 @@
 без облака и без загрузки моделей. Русский, английский и украинский. Опциональная правка текста
 моделью DeepSeek — только орфография, пунктуация и термины.
 
+Витрина всех плагинов автора: [DrMaks22/dsh-plugins](https://github.com/DrMaks22/dsh-plugins) · [страница](https://drmaks22.github.io/dsh-plugins/).
+
 **English summary:** an offline speech-to-text bundle for the DSH Web GUI. It registers the
 `tinyasr-local` provider, so the composer's microphone button transcribes a finished recording
 with a locally built tinyasr binary (en/ru/uk model), then optionally cleans the transcript with a
