@@ -48,7 +48,7 @@ ls models/*.tzf.gz models/silero_vad.onnx.gz
 
 ### 2. Установите плагин
 
-Плагин уже опубликован на GitHub; выберите удобный способ:
+Плагин опубликован на GitHub и в npm; выберите удобный способ:
 
 ```sh
 # из репозитория (фиксируется текущая ветка)
@@ -57,7 +57,7 @@ dsh plugin --profile <profile> add git+https://github.com/DrMaks22/dsh-tinyasr.g
 # из приложенного к релизу архива
 dsh plugin --profile <profile> add https://github.com/DrMaks22/dsh-tinyasr/releases/latest/download/dsh-tinyasr.tgz
 
-# после публикации в npm
+# из npm (опубликован)
 dsh plugin --profile <profile> add dsh-tinyasr
 ```
 
