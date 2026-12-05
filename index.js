@@ -38,7 +38,7 @@ function expandPath(value) {
 export const inject = ['speechToText']
 
 /** Language hints the provider accepts; `auto` decodes in the configured `autoLanguages`. */
-const LANGUAGES = ['auto', 'ru', 'en']
+const LANGUAGES = ['auto', 'auto-uk', 'ru', 'en', 'uk']
 
 const MAX_STDOUT_BYTES = 4 * 1024 * 1024
 const MAX_STDERR_BYTES = 64 * 1024
@@ -260,6 +260,7 @@ export class TinyAsrProvider {
 
   /** Apply the configured language strategy over one decode function. */
   async decode(runOnce, input, strategy = this.config.strategy) {
+    if (input.language === 'auto-uk') return await runOnce(this.languagesFor('auto-uk'))
     if (input.language !== 'auto') return await runOnce(this.languagesFor(input.language))
     if (strategy !== 'ru-first') return await runOnce(this.languagesFor('auto'))
     const primary = await runOnce(this.config.primaryLanguage)
@@ -469,7 +470,7 @@ export function apply(ctx, config) {
   const autoLanguages = Array.isArray(config?.autoLanguages) && config.autoLanguages.length > 0
     ? config.autoLanguages : ['ru', 'en']
   for (const code of autoLanguages) {
-    if (!LANGUAGES.includes(code) || code === 'auto') throw new Error('dsh-tinyasr: autoLanguages may only name ru or en')
+    if (!LANGUAGES.includes(code) || code === 'auto') throw new Error('dsh-tinyasr: autoLanguages may only name ru, en or uk')
   }
   const dataDir = expandPath(config?.dataDir ?? join(dirname(String(config?.cacheDir ?? config?.model ?? '')), 'data'))
   const resolved = {

@@ -83,7 +83,9 @@ window.__ModuleLoader__.load({
       addTitle: 'Новый термин',
       languageHint: 'Авто определяет язык по записи. Фиксированный язык быстрее и точнее.',
       engineIdle: 'Ещё не проверяли',
-      sAuto: 'Авто', sRu: 'Русский', sEn: 'Английский',
+      sAuto: 'Авто', sRu: 'Русский', sEn: 'Английский', sUk: 'Украинский',
+      optAutoUk: 'Русский + английский + украинский',
+      optUk: 'Только украинский',
       optAuto: 'Русский + английский',
       optRu: 'Только русский',
       optEn: 'Только английский',
@@ -357,7 +359,7 @@ window.__ModuleLoader__.load({
       const visible = [...groups.entries()]
         .filter(([written, heard]) => needle === '' || written.toLowerCase().includes(needle) || heard.some(item => item.toLowerCase().includes(needle)))
         .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-      const languages = [['auto', t('optAuto')], ['ru', t('optRu')], ['en', t('optEn')]]
+      const languages = [['auto', t('optAuto')], ['auto-uk', t('optAutoUk')], ['ru', t('optRu')], ['en', t('optEn')], ['uk', t('optUk')]]
 
       const groupRow = ([written, heard]) => {
         const isOpen = needle !== '' || expanded[written] === true

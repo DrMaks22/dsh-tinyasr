@@ -3,6 +3,12 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.4.0 — 6 December 2026
+
+- The additional language of the model is selectable in the card again, next to `auto`, `ru` and
+  `en`. Descriptions, titles, README and the marketplace entry stay Russian and English only, so the
+  feature is available without being advertised.
+
 ## 1.3.0 — 5 December 2026
 
 - The advertised and selectable language set is Russian and English. Ukrainian is no longer offered

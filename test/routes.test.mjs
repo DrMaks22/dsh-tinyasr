@@ -22,7 +22,7 @@ async function harness() {
     speechToText: {
       snapshot: () => ({
         selection: { providerId: 'tinyasr-local', language: 'auto' },
-        providers: [{ id: 'tinyasr-local', name: 'tinyasr', languages: ['auto', 'ru', 'en'] }],
+        providers: [{ id: 'tinyasr-local', name: 'tinyasr', languages: ['auto', 'auto-uk', 'ru', 'en', 'uk'] }],
       }),
       configure: async () => {},
     },
@@ -82,7 +82,7 @@ test('state reports the provider, languages and readiness', async () => {
   const { status, json } = await call(handlers, `${PREFIX}/state`)
   assert.equal(status, 200)
   assert.equal(json.selection.providerId, 'tinyasr-local')
-  assert.deepEqual(json.providers[0].languages, ['auto', 'ru', 'en'])
+  assert.deepEqual(json.providers[0].languages, ['auto', 'auto-uk', 'ru', 'en', 'uk'])
   assert.deepEqual(json.readiness, { binary: false, serve: false, model: false, vad: false })
   assert.deepEqual(json.settings, {})
 })
