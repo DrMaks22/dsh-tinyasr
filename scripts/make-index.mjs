@@ -31,7 +31,7 @@ const index = {
         {
           version: manifest.version,
           publishTimestamp: Math.floor(Date.now() / 1000),
-          source: { type: 'git', url: repository, commit, path: '.' },
+          source: { type: 'git', url: repository, commit },
         },
       ],
     },
