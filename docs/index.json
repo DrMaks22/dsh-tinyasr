@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DrMaks22 DSH plugins",
+    "ru": "Плагины DrMaks22 для DSH"
+  },
+  "plugins": [
+    {
+      "name": "dsh-tinyasr",
+      "title": "tinyasr dictation (ru/en/uk)",
+      "description": "Offline Russian, English and Ukrainian dictation for the DeepSeek Harness composer, powered by the local tinyasr recognizer with an optional model cleanup pass.",
+      "icon": "icon.png",
+      "author": "DrMaks22",
+      "homepage": "https://github.com/DrMaks22/dsh-tinyasr#readme",
+      "repository": {
+        "url": "https://github.com/DrMaks22/dsh-tinyasr"
+      },
+      "versions": [
+        {
+          "version": "1.2.0",
+          "publishTimestamp": 1796501503,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/DrMaks22/dsh-tinyasr",
+            "commit": "161031036a650198c3dffe030b62e6ce86bce61f",
+            "path": "."
+          }
+        }
+      ]
+    }
+  ]
+}
