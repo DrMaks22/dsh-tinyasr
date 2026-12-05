@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.ref || 'manual' }}
+  cancel-in-progress: false
+
 jobs:
   npm:
     runs-on: ubuntu-latest
