@@ -429,12 +429,50 @@ window.__ModuleLoader__.load({
         }, ...languages.map(([value, label]) => h('option', { key: value, value }, label))),
       }
 
+      const polishProvider = settings.polishProvider ?? 'auto'
+      const polishModel = settings.polishModel ?? 'auto'
       const polishControl = {
         head: h('button', {
           type: 'button', role: 'switch', 'aria-checked': polishOn, 'aria-label': t('polish'),
           className: 'tasr-switch',
           onClick: () => { void send('/api/tinyasr/settings', { polish: !polishOn }) },
         }, h('span', { className: 'tasr-knob' })),
+        body: h('div', { className: 'tasr-model' },
+          h('button', {
+            type: 'button', className: 'tasr-link', disabled: !polishOn,
+            onClick: () => {
+              const next = !modelOpen
+              setModelOpen(next)
+              if (next) {
+                setProviderText(polishProvider === 'auto' ? '' : polishProvider)
+                setModelText(polishModel === 'auto' ? '' : polishModel)
+              }
+            },
+          }, polishProvider === 'auto' ? t('modelAuto') : `${polishProvider} / ${polishModel}`),
+          modelOpen && h('div', { className: 'tasr-field' },
+            h('input', {
+              className: 'tasr-input', placeholder: t('modelProvider'), value: providerText,
+              disabled: !polishOn, onChange: event => setProviderText(event.target.value),
+            }),
+            h('input', {
+              className: 'tasr-input', placeholder: t('modelName'), value: modelText,
+              disabled: !polishOn, onChange: event => setModelText(event.target.value),
+            }),
+            h('div', { style: { display: 'flex', gap: '8px' } },
+              h('button', {
+                type: 'button', className: 'tasr-btn tasr-btn-primary', disabled: !polishOn,
+                onClick: () => {
+                  void send('/api/tinyasr/settings', {
+                    polishProvider: providerText.trim() === '' ? 'auto' : providerText.trim(),
+                    polishModel: modelText.trim() === '' ? 'auto' : modelText.trim(),
+                  })
+                },
+              }, t('modelApply')),
+              h('button', {
+                type: 'button', className: 'tasr-btn', disabled: !polishOn,
+                onClick: () => { void send('/api/tinyasr/settings', { polishProvider: 'auto', polishModel: 'auto' }) },
+              }, t('modelReset'))),
+            h('p', { className: 'tasr-note' }, t('modelHint'))))
       }
 
       const glossaryControl = {

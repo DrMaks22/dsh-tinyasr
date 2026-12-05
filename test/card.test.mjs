@@ -117,6 +117,15 @@ test('settings card renders without a request loop', async () => {
       tree = runtime.render(card.component, { t: key => key, config: {} })
     }
     assert.ok(runtime.renders < 25, `card settled in ${runtime.renders} renders`)
+    const rendered = []
+    const collect = (node) => {
+      if (Array.isArray(node)) return node.forEach(collect)
+      if (node === null || node === undefined || typeof node !== 'object') return
+      if (typeof node.props?.className === 'string') rendered.push(node.props.className)
+      ;(node.children ?? []).forEach(collect)
+    }
+    collect(tree)
+    assert.ok(rendered.some(name => name.includes('tasr-model')), 'cleanup model picker is rendered')
     const stateRequests = requests.filter(url => url.includes('/api/tinyasr/state'))
     assert.ok(stateRequests.length <= 3, `state was fetched ${stateRequests.length} times`)
     assert.equal(tree.type, 'section', 'card root is a section')

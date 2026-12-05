@@ -3,6 +3,13 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.5.0 — 6 December 2026
+
+- The cleanup model picker is back in the settings card: it shows the session default and lets you
+  set any provider/model pair connected to Harness, with **Apply** and **Reset**. The picker was
+  dropped during the card redesign, so only the DeepSeek switch remained visible.
+- The card smoke test now fails if the picker disappears again.
+
 ## 1.4.0 — 6 December 2026
 
 - The additional language of the model is selectable in the card again, next to `auto`, `ru` and
