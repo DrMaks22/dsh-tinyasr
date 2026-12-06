@@ -24,6 +24,7 @@ import { Glossary } from './lib/glossary.js'
 import { SettingsStore } from './lib/settings.js'
 import { registerRoutes } from './lib/routes.js'
 import { registerLiveRoutes } from './lib/live.js'
+import { installMobileVoiceBridge } from './lib/mobile-bridge.js'
 import { ResidentWorker } from './lib/worker.js'
 
 /** Expand `~` in a configured path; a literal `~` directory is never intended. */
@@ -510,6 +511,9 @@ export function apply(ctx, config) {
   const settings = new SettingsStore(resolved.settingsPath)
   const glossary = new Glossary(resolved.glossaryPath)
   const provider = new TinyAsrProvider(ctx, resolved, ctx.logger, { settings, glossary })
+  // Let the mobile plugin's `host` voice provider reach this recognizer.
+  const speech = typeof ctx.get === 'function' ? ctx.get('speechToText') : ctx.speechToText
+  ctx.effect(() => installMobileVoiceBridge(speech))
   ctx.effect(() => {
     const unregister = ctx.speechToText.register({
       info: provider.info,

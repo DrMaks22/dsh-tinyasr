@@ -3,6 +3,15 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.7.0 — 6 December 2026
+
+- Mobile voice works with the local recognizer: the plugin bridges the DSH speech registry to the
+  call shape the mobile plugin's `host` provider expects (`resolve()` without a request and
+  `transcribe(audio, { signal })`). The provider choice on the phone stays zero-configuration, and
+  the audio never leaves the computer.
+- `lib/mobile-bridge.js` with unit tests, including one against the real `dsh-mobile-plugin`
+  `host.js` when the plugin is installed.
+
 ## 1.6.0 — 6 December 2026
 
 - The cleanup model is an explicit choice, not the chat's model: the default is
