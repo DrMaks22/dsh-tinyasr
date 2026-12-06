@@ -793,6 +793,104 @@ window.__ModuleLoader__.load({
         if (send.getAttribute('aria-disabled') === 'true') send.setAttribute('aria-disabled', 'false')
       }
 
+      // ---- Recovery across chat switches -------------------------------------------
+      // The shipped recorder discards its take when the composer unmounts (chat switch).
+      // A silent parallel tap keeps a second copy of the same microphone; when the
+      // recorder is cancelled we transcribe that copy and stash the text per
+      // conversation. Returning to that conversation inserts the text into the draft.
+      let tap = null
+      const pendingRecovery = new Map()
+      const sessionOf = () => {
+        const node = document.querySelector('[data-conversation-session]')
+        const value = node?.getAttribute('data-conversation-session')
+        return typeof value === 'string' ? value : ''
+      }
+      const insertIntoComposer = (text) => {
+        const editor = document.querySelector('[data-lexical-editor]')
+        if (editor === null) return false
+        try {
+          editor.focus()
+          const selection = window.getSelection()
+          const range = document.createRange()
+          range.selectNodeContents(editor)
+          range.collapse(false)
+          selection?.removeAllRanges()
+          selection?.addRange(range)
+          return document.execCommand('insertText', false, text) === true
+        } catch {
+          return false
+        }
+      }
+      const startTap = async () => {
+        if (tap !== null) return
+        if (typeof navigator === 'undefined' || navigator.mediaDevices === undefined) return
+        try {
+          const media = await navigator.mediaDevices.getUserMedia({ audio: true })
+          const audio = new AudioContext()
+          await audio.resume()
+          const source = audio.createMediaStreamSource(media)
+          const processor = audio.createScriptProcessor(2048, 1, 1)
+          const state = { media, audio, source, processor, chunks: [], length: 0 }
+          processor.onaudioprocess = (event) => {
+            const block = event.inputBuffer.getChannelData(0)
+            const samples = audio.sampleRate === 16000 ? block : resample(block, audio.sampleRate)
+            const copy = new Float32Array(samples.length)
+            copy.set(samples)
+            state.chunks.push(copy)
+            state.length += copy.length
+          }
+          source.connect(processor)
+          processor.connect(audio.destination)
+          tap = state
+          hello('tap', { stage: 'start' })
+        } catch (error) {
+          hello('tap', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
+        }
+      }
+      const stopTap = async (keep) => {
+        const state = tap
+        tap = null
+        if (state === null) return null
+        try { state.processor.onaudioprocess = null } catch {}
+        try { state.source.disconnect() } catch {}
+        try { for (const track of state.media.getTracks()) track.stop() } catch {}
+        try { await state.audio.close() } catch {}
+        if (!keep) return null
+        const wav = encodeWav(state.chunks, state.length, 16000)
+        if (wav.length <= 44) return ''
+        try {
+          const response = await fetch('/api/tinyasr/transcribe', {
+            method: 'POST', credentials: 'same-origin', headers: WRITE,
+            body: JSON.stringify({ audio: toBase64(wav), language: 'auto' }),
+          })
+          const body = await response.json().catch(() => ({}))
+          return typeof body.text === 'string' ? body.text : ''
+        } catch (error) {
+          hello('recover', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
+          return ''
+        }
+      }
+      const flushRecovery = () => {
+        if (pendingRecovery.size === 0) return
+        if (tap !== null) return
+        const session = sessionOf()
+        if (session === '' || !pendingRecovery.has(session)) return
+        if (document.querySelector('[data-voice-activity]') !== null) return
+        const text = pendingRecovery.get(session)
+        if (insertIntoComposer(text)) {
+          pendingRecovery.delete(session)
+          hello('recover', { stage: 'inserted', chars: String(text.length) })
+        }
+      }
+      const recoverCancelledTake = async () => {
+        const text = await stopTap(true)
+        if (typeof text !== 'string' || text.trim() === '') return
+        const session = sessionOf()
+        if (session === '') return
+        pendingRecovery.set(session, text.trim())
+        hello('recover', { stage: 'stashed', chars: String(text.trim().length) })
+      }
+
       // Track the built-in recorder's phase so a dropped recording leaves evidence on the Host.
       let lastPhase
       let recordingAt = 0
@@ -802,12 +900,14 @@ window.__ModuleLoader__.load({
         if (phase === lastPhase) return
         const previous = lastPhase
         lastPhase = phase
-        if (phase === 'recording') recordingAt = Date.now()
+        if (phase === 'recording') { recordingAt = Date.now(); void startTap() }
         hello('voice', { phase, message: (row?.textContent ?? '').slice(0, 140) })
+        if (phase === 'transcribing') void stopTap(false)
         // recording → idle without transcribing means the recorder was cancelled (chat switch,
-        // window blur, Escape) and the audio is gone.
+        // window blur, Escape). The parallel tap turns that into a transcript for the draft.
         if (previous === 'recording' && phase === 'idle' && recordingAt > 0) {
           hello('cancel', { ms: String(Date.now() - recordingAt) })
+          void recoverCancelledTake()
         }
       }
 
@@ -891,7 +991,7 @@ window.__ModuleLoader__.load({
       const observer = new MutationObserver(schedule)
       observer.observe(document.body, { childList: true, subtree: true })
       const timer = setInterval(equalize, 2000)
-      const watcher = setInterval(() => { track(); enableSend() }, 250)
+      const watcher = setInterval(() => { track(); enableSend(); flushRecovery() }, 250)
       document.addEventListener('click', onClick, true)
       // The built-in recorder cancels on focus loss and page hiding. While a recording is
       // active these capture listeners run first (they are registered at boot) and keep the

@@ -3,6 +3,14 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.10.0 — 7 December 2026
+
+- Switching chats (or leaving the conversation) while dictating no longer loses the take. The
+  recorder still unmounts and cancels, but a silent parallel tap transcribes its own copy and
+  stashes the text per conversation; returning to that conversation inserts the text into the draft
+  without sending it. The tap logs `tap`/`recover` stages in `client.log`.
+- The recovery is client-side only: reload the page to pick it up.
+
 ## 1.9.0 — 7 December 2026
 
 - When both single-language passes come back empty, one combined-language pass decodes the take
