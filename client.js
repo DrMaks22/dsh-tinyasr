@@ -800,6 +800,7 @@ window.__ModuleLoader__.load({
       // conversation. Returning to that conversation inserts the text into the draft.
       let tap = null
       const pendingRecovery = new Map()
+      const PENDING_TTL_MS = 10 * 60 * 1000
       const sessionOf = () => {
         const node = document.querySelector('[data-conversation-session]')
         const value = node?.getAttribute('data-conversation-session')
@@ -834,6 +835,7 @@ window.__ModuleLoader__.load({
           // already belong to the conversation the user switched to.
           const state = { media, audio, source, processor, chunks: [], length: 0, session: sessionOf() }
           processor.onaudioprocess = (event) => {
+            if (state.length >= 16000 * 310) return // the recorder caps at 300 s; never grow past it
             const block = event.inputBuffer.getChannelData(0)
             const samples = audio.sampleRate === 16000 ? block : resample(block, audio.sampleRate)
             const copy = new Float32Array(samples.length)
@@ -844,7 +846,7 @@ window.__ModuleLoader__.load({
           source.connect(processor)
           processor.connect(audio.destination)
           tap = state
-          hello('tap', { stage: 'start', session: state.session.slice(0, 8) })
+          hello('tap', { stage: 'start', session: state.session.slice(-8) })
         } catch (error) {
           hello('tap', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
         }
@@ -857,7 +859,7 @@ window.__ModuleLoader__.load({
         try { state.source.disconnect() } catch {}
         try { for (const track of state.media.getTracks()) track.stop() } catch {}
         try { await state.audio.close() } catch {}
-        if (!keep) return null
+        if (!keep) { hello('tap', { stage: 'discard', ms: String(state.length * 1000 / 16000 | 0) }); return null }
         const wav = encodeWav(state.chunks, state.length, 16000)
         if (wav.length <= 44) return { text: '', session: state.session }
         try {
@@ -875,6 +877,11 @@ window.__ModuleLoader__.load({
       const waitingLogged = new Set()
       const flushRecovery = () => {
         if (pendingRecovery.size === 0) return
+        const now = Date.now()
+        for (const [key, entry] of pendingRecovery) {
+          if (now - entry.at > PENDING_TTL_MS) { pendingRecovery.delete(key); hello('recover', { stage: 'expired', session: key.slice(-8) }) }
+        }
+        if (pendingRecovery.size === 0) return
         if (tap !== null) return
         const session = sessionOf()
         if (session === '' || !pendingRecovery.has(session)) {
@@ -882,17 +889,17 @@ window.__ModuleLoader__.load({
           for (const key of pendingRecovery.keys()) {
             if (key !== session && !waitingLogged.has(key)) {
               waitingLogged.add(key)
-              hello('recover', { stage: 'waiting', for: key.slice(0, 8), session: session.slice(0, 8) })
+              hello('recover', { stage: 'waiting', for: key.slice(-8), session: session.slice(-8) })
             }
           }
           return
         }
         waitingLogged.delete(session)
         if (document.querySelector('[data-voice-activity]') !== null) return
-        const text = pendingRecovery.get(session)
-        if (insertIntoComposer(text)) {
+        const entry = pendingRecovery.get(session)
+        if (insertIntoComposer(entry.text)) {
           pendingRecovery.delete(session)
-          hello('recover', { stage: 'inserted', chars: String(text.length) })
+          hello('recover', { stage: 'inserted', chars: String(entry.text.length), session: session.slice(-8) })
         }
       }
       const recoverCancelledTake = async () => {
@@ -903,8 +910,8 @@ window.__ModuleLoader__.load({
         const session = result.session
         if (session === '') { hello('recover', { stage: 'no-session', chars: String(text.length) }); return }
         const previous = pendingRecovery.get(session)
-        pendingRecovery.set(session, previous === undefined ? text : `${previous} ${text}`)
-        hello('recover', { stage: 'stashed', chars: String(text.length), session: session.slice(0, 8) })
+        pendingRecovery.set(session, { text: previous === undefined ? text : `${previous.text} ${text}`, at: Date.now() })
+        hello('recover', { stage: 'stashed', chars: String(text.length), session: session.slice(-8) })
       }
 
       // Track the built-in recorder's phase so a dropped recording leaves evidence on the Host.
