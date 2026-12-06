@@ -3,6 +3,11 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.7.1 — 6 December 2026
+
+- `/api/tinyasr/state` reports whether the mobile voice bridge is installed, which makes the mobile
+  path verifiable from the desktop after a restart.
+
 ## 1.7.0 — 6 December 2026
 
 - Mobile voice works with the local recognizer: the plugin bridges the DSH speech registry to the

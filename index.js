@@ -514,6 +514,7 @@ export function apply(ctx, config) {
   // Let the mobile plugin's `host` voice provider reach this recognizer.
   const speech = typeof ctx.get === 'function' ? ctx.get('speechToText') : ctx.speechToText
   ctx.effect(() => installMobileVoiceBridge(speech))
+  provider.mobileBridge = speech?.__tinyasrBridge === true
   ctx.effect(() => {
     const unregister = ctx.speechToText.register({
       info: provider.info,
