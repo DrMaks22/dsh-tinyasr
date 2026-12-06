@@ -17,12 +17,12 @@
       },
       "versions": [
         {
-          "version": "1.8.0",
-          "publishTimestamp": 1796591173,
+          "version": "1.9.0",
+          "publishTimestamp": 1796591733,
           "source": {
             "type": "git",
             "url": "https://github.com/DrMaks22/dsh-tinyasr",
-            "commit": "44a402b12728de0b3aa708b551fb8d87c119bc0b"
+            "commit": "eefa718f0b9d437d4c388dcc3cd59312758146cd"
           }
         }
       ]

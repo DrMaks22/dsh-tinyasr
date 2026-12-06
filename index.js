@@ -275,7 +275,16 @@ export class TinyAsrProvider {
     const primary = await runOnce(this.config.primaryLanguage)
     if (!this.sparse(primary)) return primary
     const fallback = await runOnce(this.config.fallbackLanguage)
-    return this.better(primary, fallback)
+    const best = this.better(primary, fallback)
+    if (best.text.trim() !== '') return best
+    // Both single-language passes came back empty (quiet take, mixed speech, a cancelled phone
+    // request): one combined pass decodes the audio with the whole language set before giving up.
+    const combinedLangs = this.languagesFor('auto')
+    if (combinedLangs.includes(',')) {
+      const combined = await runOnce(combinedLangs)
+      if (combined.text.trim() !== '') return combined
+    }
+    return best
   }
 
   /** One recording through the resident worker, which keeps the models loaded. */

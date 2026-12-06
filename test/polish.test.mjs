@@ -68,3 +68,18 @@ test('an empty resident result is retried through a per-process pass', async () 
   const heard = await provider.recognize({ model: '/m', vad: '/v' }, { audio: Buffer.alloc(44 + 16000 * 2), language: 'auto' }, '/tmp/x.wav', new AbortController().signal, 'auto')
   assert.equal(heard.text, 'запасной проход')
 })
+
+test('when both single-language passes are empty, one combined pass is tried', async () => {
+  const provider = await providerWith(undefined)
+  provider.config.strategy = 'ru-first'
+  const seen = []
+  const runOnce = async (langs) => {
+    seen.push(langs)
+    return langs.includes(',')
+      ? { text: 'смешанная речь', language: 'ru', audioSeconds: 2, inferenceSeconds: 0.2 }
+      : { text: '   ', language: 'ru', audioSeconds: 2, inferenceSeconds: 0.2 }
+  }
+  const heard = await provider.decode(runOnce, { language: 'auto' }, 'ru-first')
+  assert.equal(heard.text, 'смешанная речь')
+  assert.deepEqual(seen, ['ru', 'en', 'ru,en'])
+})

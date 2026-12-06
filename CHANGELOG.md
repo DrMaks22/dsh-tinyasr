@@ -3,6 +3,12 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.9.0 — 7 December 2026
+
+- When both single-language passes come back empty, one combined-language pass decodes the take
+  before the recognizer gives up. A phone take that the language passes miss (mixed speech, a quiet
+  or interrupted recording) is now more likely to produce text instead of an empty result.
+
 ## 1.8.0 — 7 December 2026
 
 - A take is never lost to an empty resident result: when the resident worker returns no text for a
