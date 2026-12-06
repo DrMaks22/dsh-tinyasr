@@ -249,7 +249,15 @@ export class TinyAsrProvider {
     const perProcess = async (langs) => await this.run(files, wav, langs, signal)
     if (this.worker === undefined) return await this.decode(perProcess, input, strategy)
     try {
-      return await this.decode(async (langs) => await this.runResident(files, input.audio, langs, signal), input, strategy)
+      const heard = await this.decode(async (langs) => await this.runResident(files, input.audio, langs, signal), input, strategy)
+      // The resident worker occasionally trims a whole take (streaming VAD, first call after a
+      // restart). A non-empty per-process pass is the safety net: the take is never lost.
+      if (typeof heard.text === 'string' && heard.text.trim() !== '') return heard
+      if (heard.audioSeconds >= 0.6 && !signal.aborted) {
+        const second = await this.decode(perProcess, input, strategy)
+        if (second.text.trim() !== '') return second
+      }
+      return heard
     } catch (error) {
       if (signal.aborted) throw error
       this.logger?.warn?.('tinyasr: resident worker unavailable, using a process per recording', error)

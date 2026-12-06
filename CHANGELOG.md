@@ -3,6 +3,13 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.8.0 — 7 December 2026
+
+- A take is never lost to an empty resident result: when the resident worker returns no text for a
+  recording longer than 0.6 s, the take is retried once through a process per recording (the first
+  dictation after a restart used to come back empty).
+- The mobile voice bridge is confirmed by `/api/tinyasr/state` (`mobileBridge: true`).
+
 ## 1.7.1 — 6 December 2026
 
 - `/api/tinyasr/state` reports whether the mobile voice bridge is installed, which makes the mobile

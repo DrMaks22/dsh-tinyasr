@@ -24,6 +24,7 @@ async function providerWith(llm, settingsPatch = {}) {
     polish: true, polishProvider: 'auto', polishModel: 'auto',
     polishTimeoutMs: 200, polishMaxTokens: 500, terms: [], fixes: {},
     telemetry: false, resident: false,
+    autoLanguages: ['ru', 'en'], primaryLanguage: 'ru', fallbackLanguage: 'en', strategy: 'ru-first',
   }
   return new TinyAsrProvider(ctx, config, { warn() {} }, { settings, glossary })
 }
@@ -57,4 +58,13 @@ test('a rejected reply keeps the original text', async () => {
   const result = await provider.polish('привет мир', 'ru', new AbortController().signal)
   assert.equal(result.text, 'привет мир')
   assert.equal(result.status, 'rejected')
+})
+
+test('an empty resident result is retried through a per-process pass', async () => {
+  const provider = await providerWith(undefined)
+  provider.config.strategy = 'auto'
+  provider.worker = { transcribe: async () => ({ text: '', ms: 1 }), stop() {} }
+  provider.run = async () => ({ text: 'запасной проход', language: 'ru', audioSeconds: 2, inferenceSeconds: 0.2 })
+  const heard = await provider.recognize({ model: '/m', vad: '/v' }, { audio: Buffer.alloc(44 + 16000 * 2), language: 'auto' }, '/tmp/x.wav', new AbortController().signal, 'auto')
+  assert.equal(heard.text, 'запасной проход')
 })
