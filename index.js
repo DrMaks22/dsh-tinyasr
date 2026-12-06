@@ -22,6 +22,7 @@ import { createGunzip } from 'node:zlib'
 import { pipeline } from 'node:stream/promises'
 import { Glossary } from './lib/glossary.js'
 import { SettingsStore } from './lib/settings.js'
+import { backupState } from './lib/backup.js'
 import { registerRoutes } from './lib/routes.js'
 import { registerLiveRoutes } from './lib/live.js'
 import { installMobileVoiceBridge } from './lib/mobile-bridge.js'
@@ -527,6 +528,15 @@ export function apply(ctx, config) {
   }
   const settings = new SettingsStore(resolved.settingsPath)
   const glossary = new Glossary(resolved.glossaryPath)
+  // Keep small state files recoverable across plugin updates and profile resets.
+  const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  void backupState([
+    resolved.settingsPath,
+    resolved.glossaryPath,
+    join(dshHome, 'storages', 'mobile-plugin', 'voice-settings.json'),
+  ], join(resolved.dataDir, 'backups')).then((files) => {
+    if (files.length > 0) ctx.logger?.info?.('tinyasr: state backed up', files.length)
+  }).catch(() => {})
   const provider = new TinyAsrProvider(ctx, resolved, ctx.logger, { settings, glossary })
   // Let the mobile plugin's `host` voice provider reach this recognizer.
   const speech = typeof ctx.get === 'function' ? ctx.get('speechToText') : ctx.speechToText

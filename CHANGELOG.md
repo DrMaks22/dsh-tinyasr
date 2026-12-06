@@ -3,6 +3,13 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.11.0 — 7 December 2026
+
+- State safety net: on every start the plugin copies `settings.json`, `glossary.json` and the mobile
+  plugin's `voice-settings.json` into `<dataDir>/backups` with a timestamp, keeping five copies. Those
+  files live outside the package directory and outside `~/.dsh`, so a plugin update or a profile reset
+  no longer takes them with it.
+
 ## 1.10.2 — 7 December 2026
 
 - Recovery housekeeping: the tap buffer stops growing at 310 s, an unclaimed transcript expires after
