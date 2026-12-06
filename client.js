@@ -830,7 +830,9 @@ window.__ModuleLoader__.load({
           await audio.resume()
           const source = audio.createMediaStreamSource(media)
           const processor = audio.createScriptProcessor(2048, 1, 1)
-          const state = { media, audio, source, processor, chunks: [], length: 0 }
+          // The session must be read now: by the time the recorder cancels, the URL and the DOM
+          // already belong to the conversation the user switched to.
+          const state = { media, audio, source, processor, chunks: [], length: 0, session: sessionOf() }
           processor.onaudioprocess = (event) => {
             const block = event.inputBuffer.getChannelData(0)
             const samples = audio.sampleRate === 16000 ? block : resample(block, audio.sampleRate)
@@ -842,7 +844,7 @@ window.__ModuleLoader__.load({
           source.connect(processor)
           processor.connect(audio.destination)
           tap = state
-          hello('tap', { stage: 'start' })
+          hello('tap', { stage: 'start', session: state.session.slice(0, 8) })
         } catch (error) {
           hello('tap', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
         }
@@ -857,24 +859,35 @@ window.__ModuleLoader__.load({
         try { await state.audio.close() } catch {}
         if (!keep) return null
         const wav = encodeWav(state.chunks, state.length, 16000)
-        if (wav.length <= 44) return ''
+        if (wav.length <= 44) return { text: '', session: state.session }
         try {
           const response = await fetch('/api/tinyasr/transcribe', {
             method: 'POST', credentials: 'same-origin', headers: WRITE,
             body: JSON.stringify({ audio: toBase64(wav), language: 'auto' }),
           })
           const body = await response.json().catch(() => ({}))
-          return typeof body.text === 'string' ? body.text : ''
+          return { text: typeof body.text === 'string' ? body.text : '', session: state.session }
         } catch (error) {
           hello('recover', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
-          return ''
+          return { text: '', session: state.session }
         }
       }
+      const waitingLogged = new Set()
       const flushRecovery = () => {
         if (pendingRecovery.size === 0) return
         if (tap !== null) return
         const session = sessionOf()
-        if (session === '' || !pendingRecovery.has(session)) return
+        if (session === '' || !pendingRecovery.has(session)) {
+          // The text waits for its own conversation: log the mismatch once per session.
+          for (const key of pendingRecovery.keys()) {
+            if (key !== session && !waitingLogged.has(key)) {
+              waitingLogged.add(key)
+              hello('recover', { stage: 'waiting', for: key.slice(0, 8), session: session.slice(0, 8) })
+            }
+          }
+          return
+        }
+        waitingLogged.delete(session)
         if (document.querySelector('[data-voice-activity]') !== null) return
         const text = pendingRecovery.get(session)
         if (insertIntoComposer(text)) {
@@ -883,12 +896,15 @@ window.__ModuleLoader__.load({
         }
       }
       const recoverCancelledTake = async () => {
-        const text = await stopTap(true)
-        if (typeof text !== 'string' || text.trim() === '') return
-        const session = sessionOf()
-        if (session === '') return
-        pendingRecovery.set(session, text.trim())
-        hello('recover', { stage: 'stashed', chars: String(text.trim().length) })
+        const result = await stopTap(true)
+        if (result === null) return
+        const text = result.text.trim()
+        if (text === '') return
+        const session = result.session
+        if (session === '') { hello('recover', { stage: 'no-session', chars: String(text.length) }); return }
+        const previous = pendingRecovery.get(session)
+        pendingRecovery.set(session, previous === undefined ? text : `${previous} ${text}`)
+        hello('recover', { stage: 'stashed', chars: String(text.length), session: session.slice(0, 8) })
       }
 
       // Track the built-in recorder's phase so a dropped recording leaves evidence on the Host.
@@ -903,6 +919,7 @@ window.__ModuleLoader__.load({
         if (phase === 'recording') { recordingAt = Date.now(); void startTap() }
         hello('voice', { phase, message: (row?.textContent ?? '').slice(0, 140) })
         if (phase === 'transcribing') void stopTap(false)
+        if (tap !== null && phase !== 'recording' && !(previous === 'recording' && phase === 'idle')) void stopTap(false)
         // recording → idle without transcribing means the recorder was cancelled (chat switch,
         // window blur, Escape). The parallel tap turns that into a transcript for the draft.
         if (previous === 'recording' && phase === 'idle' && recordingAt > 0) {

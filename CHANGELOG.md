@@ -3,6 +3,13 @@
 All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
 1.0 line; the public package starts at 1.2.0.
 
+## 1.10.1 — 7 December 2026
+
+- The recovery keeps the conversation captured when the recording started instead of reading it
+  when the recorder cancels — by then the DOM already belongs to the conversation the user switched
+  to, which is why the text was inserted into the wrong chat. A `waiting` log line shows when the
+  text waits for its own conversation.
+
 ## 1.10.0 — 7 December 2026
 
 - Switching chats (or leaving the conversation) while dictating no longer loses the take. The
