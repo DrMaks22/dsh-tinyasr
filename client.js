@@ -12,16 +12,15 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const NS = 'dsh-tinyasr'
-    /** Own microphone button; disabled while the built-in recorder is the supported path. */
-    const OWN_MIC = false
     /** Local write routes require this marker header. */
     const WRITE = { 'content-type': 'application/json', 'x-tinyasr': '1' }
 
-    /** Report this module's lifecycle to the Host so failures stay diagnosable. */
-    function hello(phase, extra) {
+    /** The Host stores only this allowlisted module lifecycle marker, never draft or session data. */
+    function hello(phase) {
       try {
-        const query = new URLSearchParams({ phase, ...Object.fromEntries(Object.entries(extra ?? {}).map(([key, value]) => [key, String(value)])) })
-        void fetch(`/api/tinyasr/client-hello?${query}`, { credentials: 'same-origin' }).catch(() => {})
+        void fetch('/api/tinyasr/client-hello', {
+          method: 'POST', credentials: 'same-origin', headers: WRITE, body: JSON.stringify({ phase }),
+        }).catch(() => {})
       } catch {}
     }
     hello('loaded')
@@ -49,7 +48,7 @@ window.__ModuleLoader__.load({
       ru: 'русский',
       en: 'английский',
       polish: 'Правка текста моделью DeepSeek',
-      polishHint: 'Орфография, пунктуация, термины и числа. При ошибке остаётся исходная расшифровка.',
+      polishHint: 'Выбранному провайдеру отправляются текст расшифровки и глоссарий, но не аудио. При ошибке остаётся исходный текст.',
       glossary: 'Глоссарий терминов',
       glossaryHint: 'Слева — как слышит модель, справа — как надо писать.',
       from: 'как слышно',
@@ -60,12 +59,6 @@ window.__ModuleLoader__.load({
       error: 'Ошибка',
       empty: 'Глоссарий пуст',
       current: 'Сейчас',
-      live: 'Живая диктовка',
-      liveStop: 'Остановить и вставить',
-      liveHint: 'Говорите — текст появляется здесь; пауза завершит запись',
-      micDenied: 'Нет доступа к микрофону',
-      liveFailed: 'Живая диктовка недоступна',
-      copied: 'Текст скопирован в буфер обмена',
       engineReady: 'Движок на месте: бинарник, модель и VAD найдены',
       engineMissing: 'Не хватает файлов',
       selftest: 'Проверить движок',
@@ -96,17 +89,18 @@ window.__ModuleLoader__.load({
       modelApply: 'Применить',
       modelReset: 'Сбросить',
 
-      micStart: 'Начать запись',
-      micStop: 'Остановить запись',
-      micBusy: 'Расшифровка…',
-      micDenied: 'Нет доступа к микрофону',
       micFailed: 'Не удалось распознать запись',
       micEmpty: 'Запись пустая',
-      insertFailed: 'Не удалось вставить текст',
       insert: 'Вставить',
-      secShort: 'с',
+      recovering: 'Восстанавливаем диктовку…',
+      recoverConflict: 'Диктовка восстановлена. Вставьте её в черновик, когда будете готовы.',
+      recoverQueue: 'Распознавание занято. Попробуйте ещё раз.',
+      recoverTimeout: 'Время ожидания распознавания истекло.',
+      recoverProvider: 'Провайдер распознавания изменился. Резервная копия не отправлена на распознавание.',
+      recoverUnavailable: 'Не удалось сохранить резервную копию диктовки.',
+      recoverRetry: 'Повторить',
+      recoverDismiss: 'Убрать',
       noMatches: 'Ничего не найдено',
-      close: 'Закрыть',
     }
     const en = {
       title: 'tinyasr voice input',
@@ -115,7 +109,7 @@ window.__ModuleLoader__.load({
       ru: 'Russian',
       en: 'English',
       polish: 'DeepSeek text cleanup',
-      polishHint: 'Spelling, punctuation, terms and numbers. Any failure keeps the original transcript.',
+      polishHint: 'The selected provider receives the transcript and glossary, not audio. If cleanup fails, the original transcript is kept.',
       glossary: 'Term glossary',
       glossaryHint: 'Left is what the model hears, right is what should be written.',
       from: 'heard as',
@@ -126,12 +120,6 @@ window.__ModuleLoader__.load({
       error: 'Error',
       empty: 'The glossary is empty',
       current: 'Now',
-      live: 'Live dictation',
-      liveStop: 'Stop and insert',
-      liveHint: 'Speak — the text appears here; a pause ends the recording',
-      micDenied: 'Microphone access was denied',
-      liveFailed: 'Live dictation is unavailable',
-      copied: 'Text copied to the clipboard',
       engineReady: 'Engine ready: binary, model and VAD found',
       engineMissing: 'Missing files',
       selftest: 'Test the engine',
@@ -162,19 +150,19 @@ window.__ModuleLoader__.load({
       modelApply: 'Apply',
       modelReset: 'Reset',
 
-      micStart: 'Start recording',
-      micStop: 'Stop recording',
-      micBusy: 'Transcribing…',
-      micDenied: 'Microphone access was denied',
       micFailed: 'The recording could not be transcribed',
       micEmpty: 'The recording is empty',
-      insertFailed: 'The text could not be inserted',
       insert: 'Insert',
-      secShort: 's',
+      recovering: 'Recovering dictation…',
+      recoverConflict: 'Dictation recovered. Insert it into the draft when you’re ready.',
+      recoverQueue: 'The recognizer is busy. Try again.',
+      recoverTimeout: 'Transcription timed out.',
+      recoverProvider: 'The speech provider changed. The backup was not transcribed.',
+      recoverUnavailable: 'Could not keep a backup of this dictation.',
+      recoverRetry: 'Retry',
+      recoverDismiss: 'Dismiss',
       noMatches: 'Nothing found',
-      close: 'Close',
     }
-    const fallback = key => ru[key] ?? key
 
     /** Theme-aware styles injected once by the card itself. */
     const CSS = `
@@ -251,10 +239,6 @@ window.__ModuleLoader__.load({
 .tasr-del:hover { background:rgba(192,57,43,.12); color:#c0392b; }
 `
 
-    function translate(props) {
-      return typeof props.t === 'function' ? props.t : fallback
-    }
-
     /**
      * The card always speaks its own language: the slot's `t` may belong to another namespace.
      * The translator is cached per UI language, so it keeps a stable identity across renders —
@@ -287,26 +271,36 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(false)
       const [query, setQuery] = React.useState('')
       const [expanded, setExpanded] = React.useState({})
-      const [models, setModels] = React.useState([])
+      const [models, setModels] = React.useState(null)
       const [modelChoice, setModelChoice] = React.useState('')
 
       const read = React.useCallback(async () => {
-        const [response, modelsResponse] = await Promise.all([
-          fetch('/api/tinyasr/state', { credentials: 'same-origin' }),
-          fetch('/api/tinyasr/models', { credentials: 'same-origin' }).catch(() => undefined),
-        ])
+        const response = await fetch('/api/tinyasr/state', { credentials: 'same-origin' })
         if (response.status === 401 || response.status === 403) throw new Error('unauthorized')
         if (!response.ok) throw new Error(`${response.status}`)
         setState(await response.json())
-        if (modelsResponse !== undefined && modelsResponse.ok) {
-          const payload = await modelsResponse.json().catch(() => ({}))
-          setModels(Array.isArray(payload.models) ? payload.models : [])
-        }
       }, [])
 
       React.useEffect(() => {
         read().catch(error => setFailure(error?.message === 'unauthorized' ? t('unauthorized') : String(error?.message ?? error)))
       }, [read])
+
+      React.useEffect(() => {
+        const controller = new AbortController()
+        const readModels = async () => {
+          let models = []
+          try {
+            const response = await fetch('/api/tinyasr/models', { credentials: 'same-origin', signal: controller.signal })
+            if (response.ok) {
+              const payload = await response.json()
+              if (Array.isArray(payload.models)) models = payload.models
+            }
+          } catch {}
+          if (!controller.signal.aborted) setModels(models)
+        }
+        void readModels()
+        return () => controller.abort()
+      }, [])
 
       React.useEffect(() => {
         if (!open) return undefined
@@ -324,8 +318,10 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(body.error ?? `${response.status}`)
           setStatus(t('saved'))
           await read()
+          return true
         } catch (error) {
           setFailure(`${t('error')}: ${String(error?.message ?? error)}`)
+          return false
         }
       }
 
@@ -399,7 +395,7 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button', className: 'tasr-btn tasr-btn-primary tasr-addbtn',
               disabled: from.trim() === '' || to.trim() === '',
-              onClick: () => { void send('/api/tinyasr/glossary', { from, to }).then(() => { setFrom(''); setTo('') }) },
+              onClick: () => { void send('/api/tinyasr/glossary', { from, to }).then(saved => { if (saved) { setFrom(''); setTo('') } }) },
             }, t('add'))),
           h('input', { className: 'tasr-input', placeholder: t('search'), value: query, onChange: event => setQuery(event.target.value) }),
           h('div', { className: 'tasr-groups' },
@@ -432,11 +428,12 @@ window.__ModuleLoader__.load({
       }
 
       const defaultPair = state.polishDefault ?? { provider: 'auto', model: 'auto' }
-      const chosen = settings.polishProvider !== undefined && settings.polishProvider !== 'auto'
+      const validModelId = id => typeof id === 'string' && id !== '' && id !== 'auto' && id.trim() === id
+      const chosen = validModelId(settings.polishProvider) && validModelId(settings.polishModel)
         ? { provider: settings.polishProvider, model: settings.polishModel }
         : defaultPair
       const pairKey = (pair) => `${pair.provider}||${pair.model}`
-      const options = [...models]
+      const options = [...(models ?? [])]
       if (chosen.provider !== 'auto' && !options.some(option => option.provider === chosen.provider && option.model === chosen.model)) {
         options.unshift({ provider: chosen.provider, model: chosen.model, name: chosen.model, providerName: chosen.provider })
       }
@@ -450,26 +447,25 @@ window.__ModuleLoader__.load({
         body: h('div', { className: 'tasr-model' },
           h('label', { className: 'tasr-label', for: 'tasr-model' }, t('modelTitle')),
           h('select', {
-            id: 'tasr-model', className: 'tasr-input tasr-select', value: activeChoice, disabled: !polishOn,
+            id: 'tasr-model', className: 'tasr-input tasr-select', value: activeChoice, disabled: !polishOn || models === null,
             onChange: event => setModelChoice(event.target.value),
           }, ...options.map(option => h('option', {
             key: `${option.provider}||${option.model}`, value: `${option.provider}||${option.model}`,
           }, `${option.name ?? option.model} — ${option.providerName ?? option.provider}`))),
-          options.length === 0 && h('p', { className: 'tasr-note' }, t('modelEmpty')),
+          (models === null || models.length === 0) && h('p', { className: 'tasr-note' }, t(models === null ? 'checking' : 'modelEmpty')),
           h('div', { style: { display: 'flex', gap: '8px' } },
             h('button', {
-              type: 'button', className: 'tasr-btn tasr-btn-primary', disabled: !polishOn || models.length === 0,
+              type: 'button', className: 'tasr-btn tasr-btn-primary', disabled: !polishOn || !models?.length,
               onClick: () => {
                 const [provider, model] = activeChoice.split('||')
-                if (provider === undefined || model === undefined) return
-                void send('/api/tinyasr/settings', { polishProvider: provider, polishModel: model })
+                if (!validModelId(provider) || !validModelId(model)) return
+                void send('/api/tinyasr/settings', { polishProvider: provider, polishModel: model }).then(saved => { if (saved) setModelChoice('') })
               },
             }, t('modelApply')),
             h('button', {
               type: 'button', className: 'tasr-btn', disabled: !polishOn,
               onClick: () => {
-                setModelChoice('')
-                void send('/api/tinyasr/settings', { polishProvider: defaultPair.provider, polishModel: defaultPair.model })
+                void send('/api/tinyasr/settings', { polishProvider: 'auto', polishModel: 'auto' }).then(saved => { if (saved) setModelChoice('') })
               },
             }, t('modelReset'))))
       }
@@ -503,6 +499,7 @@ window.__ModuleLoader__.load({
 
     /** Base64 for a byte array without blowing the call stack. */
     function toBase64(bytes) {
+      if (typeof bytes.toBase64 === 'function') return bytes.toBase64()
       let binary = ''
       const step = 0x8000
       for (let index = 0; index < bytes.length; index += step) {
@@ -511,561 +508,463 @@ window.__ModuleLoader__.load({
       return btoa(binary)
     }
 
-    /**
-     * Live dictation: 0.4 s blocks go to the Host over ordinary POSTs, the Host
-     * feeds one native recognizer process and returns the partial text. Stop
-     * returns the cleaned final transcript.
-     */
-    function LiveVoice(props) {
-      const t = translate(props)
-      const [phase, setPhase] = React.useState('idle')
-      const [draft, setDraft] = React.useState('')
-      const [message, setMessage] = React.useState('')
-      const [seconds, setSeconds] = React.useState(0)
-      const [rect, setRect] = React.useState(null)
-      const button = React.useRef(null)
-      const run = React.useRef(null)
-      const startRef = React.useRef(null)
-      const stopRef = React.useRef(null)
-      const ticker = React.useRef(undefined)
+    const MAX_SAMPLES = 16000 * 300
+    const RECOVERY_TIMEOUT = 660_000 // stock inference (600 s) plus conversion and cleanup
+    const TEXT_TTL = 24 * 60 * 60_000
+    const RETRY_TTL = 2 * 60_000
+    const RECOVERY_KEY = 'dsh-tinyasr.recovered-drafts.v1'
+    const MAX_ENTRIES = 8
+    const MAX_PERSISTED_CHARS = 64_000
+    const VOICE_ROW = '[data-voice-activity]'
+    const ROUND_BUTTON = 'button[class*="roundButton"][aria-label]'
+    const SEND_LABEL = /^(?:send message|отправить сообщение)$/iu
+    const RECOVERY_CSS = `
+[data-composer-card]:has([data-tinyasr-composer]) [class*="triggerAnchor"] > button[class*="trigger"] {
+  width: 32px; height: 32px; min-width: 32px; border-radius: 999px;
+}
+[data-tinyasr-composer] { position:absolute; inset-inline:4px; bottom:8px; z-index:2; gap:4px;
+  max-height: min(34vh, 270px); overflow:auto; }
+.tasr-recovery { padding:6px 8px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px;
+  color:var(--dsw-alias-label-secondary); background:var(--dsw-alias-bg-layer-1); font-size:12px; }
+.tasr-recovery button { appearance:none; font:inherit; border:0; padding:4px; color:var(--dsw-alias-link);
+  background:none; cursor:pointer; }
+.tasr-recovery button:disabled { opacity:.5; cursor:default; }
+.tasr-recovery summary { cursor:pointer; }
+.tasr-recovery p { margin:4px 0; max-height:100px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+`
+    const inputSnapshot = input => input
+    const activePanel = panel => panel.activePanelId
+    const draftStamp = input => JSON.stringify([input.draft, input.occurrences, input.attachmentIds])
 
-      const pump = React.useCallback(async (session) => {
-        if (session.busy) return
-        const next = session.queue.shift()
-        if (next === undefined) return
-        session.busy = true
-        try {
-          const response = await fetch('/api/tinyasr/live/chunk', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: WRITE,
-            body: JSON.stringify({ id: session.id, samples: toBase64(next), lang: 'auto' }),
-          })
-          const body = await response.json().catch(() => ({}))
-          if (!response.ok) throw new Error(body.error ?? String(response.status))
-          if (run.current === session && typeof body.partial === 'string' && body.partial !== '') {
-            session.text = body.partial
-            setDraft(body.partial)
-          }
-        } catch (error) {
-          if (run.current === session) setMessage(`${t('liveFailed')}: ${String(error?.message ?? error)}`)
-        } finally {
-          session.busy = false
-          if (run.current === session || session.queue.length > 0) void pump(session)
-        }
-      }, [t])
-
-      const cleanup = React.useCallback(async (insert) => {
-        const session = run.current
-        run.current = null
-        if (ticker.current !== undefined) { clearInterval(ticker.current); ticker.current = undefined }
-        setPhase('idle')
-        setSeconds(0)
-        if (session === null || session === undefined) { setMessage(''); setDraft(''); setRect(null); return }
-        session.stopped = true
-        try { session.processor.onaudioprocess = null } catch {}
-        try { session.source.disconnect() } catch {}
-        try { for (const track of session.media.getTracks()) track.stop() } catch {}
-        try { await session.audio.close() } catch {}
-        session.flush(true)
-        // Let queued blocks reach the Host before finishing the recording.
-        const deadline = Date.now() + 4000
-        while ((session.busy || session.queue.length > 0) && Date.now() < deadline) {
-          await new Promise(resolve => setTimeout(resolve, 60))
-        }
-        let text = session.text
-        if (insert) {
-          try {
-            const response = await fetch('/api/tinyasr/live/end', {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: WRITE,
-              body: JSON.stringify({ id: session.id }),
-            })
-            const body = await response.json().catch(() => ({}))
-            if (typeof body.text === 'string' && body.text.trim() !== '') text = body.text
-          } catch { /* the partial transcript is still usable */ }
-        } else {
-          void fetch('/api/tinyasr/live/cancel', { method: 'POST', credentials: 'same-origin', headers: WRITE, body: JSON.stringify({ id: session.id }) }).catch(() => {})
-        }
-        if (insert && text.trim() !== '') {
-          let inserted = false
-          try { inserted = props.inputActions?.insertText?.(text, session.span) === true } catch {}
-          if (!inserted) {
-            try { await navigator.clipboard.writeText(text); setMessage(t('copied')) } catch {}
-          }
-        }
-        setDraft('')
-        setRect(null)
-      }, [props, t])
-
-      React.useEffect(() => () => { void cleanup(false) }, [cleanup])
-
-      // Alt+V toggles live dictation from anywhere on the page.
-      React.useEffect(() => {
-        const onKey = (event) => {
-          if (!event.altKey || event.code !== 'KeyV' || event.ctrlKey || event.metaKey) return
-          event.preventDefault()
-          if (run.current === null) { if (typeof startRef.current === 'function') void startRef.current() }
-          else { if (typeof stopRef.current === 'function') void stopRef.current() }
-        }
-        window.addEventListener('keydown', onKey)
-        return () => { window.removeEventListener('keydown', onKey) }
-      }, [])
-
-      const start = async () => {
-        if (run.current !== null) return
-        setMessage('')
-        setDraft('')
-        const span = props.inputActions?.captureInsertion?.()
-        setRect(button.current?.getBoundingClientRect?.() ?? null)
-        let media
-        try {
-          media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
-        } catch {
-          setMessage(t('micDenied'))
-          setPhase('error')
-          return
-        }
-        let audio
-        try {
-          audio = new AudioContext({ sampleRate: 16000 })
-          await audio.resume()
-        } catch {
-          for (const track of media.getTracks()) track.stop()
-          setMessage(t('liveFailed'))
-          setPhase('error')
-          return
-        }
-        const source = audio.createMediaStreamSource(media)
-        const processor = audio.createScriptProcessor(2048, 1, 1)
-        const session = {
-          id: (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 64),
-          audio, media, source, processor, span,
-          queue: [], busy: false, stopped: false, text: '',
-          pieces: [], total: 0, started: Date.now(), lastVoiceAt: Date.now(), autoStop: undefined,
-          flush: (force) => {
-            if (session.total === 0) return
-            if (!force && session.total < 6400) return
-            const merged = new Float32Array(session.total)
-            let offset = 0
-            for (const piece of session.pieces) { merged.set(piece, offset); offset += piece.length }
-            session.pieces = []
-            session.total = 0
-            session.queue.push(new Uint8Array(merged.buffer))
-            void pump(session)
-          },
-        }
-        session.autoStop = () => { void cleanup(true) }
-        run.current = session
-        setPhase('live')
-        ticker.current = setInterval(() => {
-          if (run.current === session) setSeconds(Math.round((Date.now() - session.started) / 1000))
-        }, 500)
-        processor.onaudioprocess = (event) => {
-          if (session.stopped || run.current !== session) return
-          const rate = audio.sampleRate
-          const pcm = resample(event.inputBuffer.getChannelData(0), rate)
-          let energy = 0
-          for (let index = 0; index < pcm.length; index += 1) energy += pcm[index] * pcm[index]
-          if (Math.sqrt(energy / Math.max(1, pcm.length)) > 0.008) session.lastVoiceAt = Date.now()
-          session.pieces.push(pcm)
-          session.total += pcm.length
-          session.flush(false)
-          // A pause after real speech ends the take, as the panel promises.
-          if (session.text !== '' && Date.now() - session.started > 1500 && Date.now() - session.lastVoiceAt > 1200) {
-            session.autoStop?.()
-          }
-        }
-        source.connect(processor)
-        processor.connect(audio.destination)
-      }
-      startRef.current = start
-      stopRef.current = () => cleanup(true)
-
-      const width = 380
-      const left = rect === null ? 16 : Math.max(12, Math.min(rect.left - width + 44, (window.innerWidth || width) - width - 12))
-      const panel = rect === null || phase === 'idle' ? null : h('div', {
-        role: 'dialog',
-        'aria-label': t('live'),
-        style: {
-          position: 'fixed', left, bottom: Math.max(12, (window.innerHeight || 0) - rect.top + 10),
-          width, maxWidth: 'calc(100vw - 24px)', zIndex: 60,
-          display: 'grid', gap: '8px', padding: '12px 14px',
-          background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'var(--dsw-alias-label-primary, #111)',
-          border: '0.5px solid var(--dsw-alias-border-l2, rgba(0,0,0,.16))', borderRadius: '12px',
-          boxShadow: '0 12px 32px rgba(0,0,0,.22)', fontSize: '12px', lineHeight: 1.45,
-        },
-      },
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-        h('span', { style: { display: 'grid', placeItems: 'center', width: 18, height: 18, color: 'var(--dsw-alias-state-business-primary)' } },
-          h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
-            h('path', { d: 'M4 12h2.5M8 8v8M12 5v14M16 8v8M19.5 12H22', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' }))),
-        h('strong', null, t('live')),
-        h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, `${seconds} с`)),
-      h('div', {
-        style: {
-          whiteSpace: 'pre-wrap', overflowY: 'auto', maxHeight: '36vh', minHeight: '38px',
-          padding: draft === '' ? '2px 0' : '8px 10px',
-          background: draft === '' ? 'transparent' : 'var(--dsw-alias-bg-layer-2, rgba(0,0,0,.03))',
-          borderRadius: '8px',
-        },
-      }, draft === '' ? h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, message === '' ? t('liveHint') : message) : draft),
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-        h('span', { style: { color: 'var(--dsw-alias-label-tertiary)' } }, message),
-        h('button', {
-          type: 'button',
-          onClick: () => { if (phase === 'live') void cleanup(true); else { setPhase('idle'); setMessage(''); setRect(null) } },
-          style: {
-            marginLeft: 'auto', border: '0.5px solid var(--dsw-alias-border-l1)', borderRadius: '7px',
-            background: 'var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05))', color: 'inherit',
-            font: 'inherit', padding: '4px 10px', cursor: 'pointer',
-          },
-        }, phase === 'live' ? t('liveStop') : t('close'))))
-
-      return h('span', {
-        ref: button,
-        style: { display: 'inline-flex', flex: 'none', position: 'relative' },
-        title: phase === 'live' ? t('liveStop') : t('live'),
-      },
-      h('button', {
-        type: 'button',
-        'aria-label': phase === 'live' ? t('liveStop') : t('live'),
-        'aria-pressed': phase === 'live',
-        onClick: () => { if (phase === 'live') void cleanup(true); else void start() },
-        style: {
-          width: '28px', height: '28px', borderRadius: '7px', cursor: 'pointer',
-          border: phase === 'live' ? '0.5px solid var(--dsw-alias-state-business-primary)' : '0.5px solid var(--dsw-alias-border-l1)',
-          background: phase === 'live' ? 'var(--dsw-alias-state-business-primary)' : 'transparent',
-          color: phase === 'live' ? 'var(--dsw-alias-bg-layer-1, #fff)' : 'inherit',
-          display: 'grid', placeItems: 'center',
-        },
-      }, h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
-        h('path', { d: 'M4 12h2.5M8 8v8M12 5v14M16 8v8M19.5 12H22', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' }))),
-      panel)
+    function stopTracks(media) {
+      for (const track of media?.getTracks() ?? []) track.stop()
     }
 
-    /**
-     * Composer integration for the built-in voice input:
-     *  - the microphone and stop buttons get the same size as the Send button;
-     *  - pressing Send while recording stops the recording, waits for the
-     *    transcript and then sends the whole draft.
-     * Everything is label-driven and reversible: a reload removes it.
-     */
-    function installComposerPolish() {
-      const labelOf = (button) => button.getAttribute('aria-label') ?? ''
-      const byLabel = (pattern) => [...document.querySelectorAll('button[aria-label]')].find(button => pattern.test(labelOf(button))) ?? null
-      const SEND = /(отправить сообщение|send message)/i
-      const START = /(начать запись|start recording)/i
-      const STOP = /(остановись и перепиши|stop and transcribe)/i
+    function stopCapture(take) {
+      if (take.capture.signal.aborted) return
+      take.capture.abort()
+      clearTimeout(take.captureTimer)
+      if (take.processor) take.processor.onaudioprocess = null
+      for (const node of [take.source, take.processor, take.gain]) {
+        try { node?.disconnect() } catch {}
+      }
+      stopTracks(take.media)
+      try { void take.audio?.close().catch(() => {}) } catch {}
+      take.source = take.processor = take.gain = take.audio = take.media = undefined
+    }
 
-      // CSS-module names keep their readable suffix, so these survive hash changes.
-      const findSend = () => byLabel(SEND) ?? document.querySelector('button[class*="primary"]')
-      const findStart = () => byLabel(START) ?? document.querySelector('[class*="triggerAnchor"] button')
-      // The recording row renders Cancel first and Stop second; never treat Cancel as Stop.
-      const isCancelLabel = (label) => /(отмен|cancel|undo|откат)/i.test(label)
-      const roundButtons = () => [...document.querySelectorAll('[data-voice-activity] button[class*="roundButton"]')]
-      const findStop = () => byLabel(STOP)
-        ?? roundButtons().find(button => /(стоп|stop|перепиш|transcrib)/i.test(labelOf(button)))
-        ?? roundButtons().find(button => !isCancelLabel(labelOf(button)))
-        ?? null
-      const find = (pattern) => (pattern === SEND ? findSend() : pattern === START ? findStart() : findStop())
-      const voiceButtons = () => {
-        const found = new Set()
-        for (const button of document.querySelectorAll('button[aria-label]')) {
-          if (START.test(labelOf(button)) || STOP.test(labelOf(button))) found.add(button)
+    /** The secondary tap is silent, bounded, and never runs for another provider. */
+    async function startCapture(take) {
+      const signal = take.capture.signal
+      const deadline = setTimeout(() => stopCapture(take), 5_000)
+      try {
+        const response = await fetch('/api/tinyasr/selection', { credentials: 'same-origin', signal })
+        if (!response.ok) return
+        const { providerId, selection } = await response.json()
+        if (signal.aborted || typeof providerId !== 'string' || typeof selection?.providerId !== 'string') return
+        if (selection.providerId !== providerId) { take.otherProvider = true; return }
+        take.providerId = providerId
+        take.language = selection.language
+      } catch { return } finally { clearTimeout(deadline) }
+      if (signal.aborted) return
+      try {
+        // Match the stock recorder’s browser-selected input when it is explicitly set.
+        let deviceId
+        try { deviceId = JSON.parse(window.localStorage.getItem('dsh.voice-input.microphone'))?.id } catch {}
+        const media = await navigator.mediaDevices.getUserMedia({ audio: {
+          echoCancellation: true, noiseSuppression: true,
+          ...(typeof deviceId === 'string' && deviceId !== '' ? { deviceId: { exact: deviceId } } : {}),
+        }, video: false })
+        if (signal.aborted) { stopTracks(media); return }
+        take.media = media
+        take.captureTimer = setTimeout(() => stopCapture(take), 5_000)
+        try { take.audio = new AudioContext({ sampleRate: 16000 }) } catch { take.audio = new AudioContext() }
+        await take.audio.resume()
+        if (signal.aborted) return
+        take.source = take.audio.createMediaStreamSource(media)
+        take.processor = take.audio.createScriptProcessor(2048, 1, 1)
+        take.gain = take.audio.createGain()
+        take.gain.gain.value = 0
+        const { sampleRate } = take.audio
+        take.processor.onaudioprocess = (event) => {
+          if (signal.aborted) return
+          const samples = resample(event.inputBuffer.getChannelData(0), sampleRate)
+          const copy = samples.slice(0, MAX_SAMPLES - take.length)
+          take.chunks.push(copy)
+          take.length += copy.length
+          if (take.length >= MAX_SAMPLES) stopCapture(take)
         }
-        for (const button of document.querySelectorAll('[class*="triggerAnchor"] button')) found.add(button)
-        for (const button of document.querySelectorAll('[data-voice-activity] button[class*="roundButton"]')) found.add(button)
-        return [...found]
+        take.source.connect(take.processor)
+        take.processor.connect(take.gain)
+        take.gain.connect(take.audio.destination)
+        clearTimeout(take.captureTimer)
+        take.captureTimer = setTimeout(() => stopCapture(take), 300_000)
+      } catch {
+        take.captureFailed = true
+        stopCapture(take)
       }
-      let fitReported = ''
+    }
 
-      const ourMic = () => document.querySelector('[data-tinyasr-mic][data-recording="true"]')
-      const oursBusy = () => { try { return document.documentElement.dataset.tinyasrMic !== undefined } catch { return false } }
-      const recording = () => oursBusy() || ourMic() !== null || find(STOP) !== null || document.querySelector('[data-voice-activity="recording"]') !== null
-      /** The composer disables Send on an empty draft; while recording it must stay clickable. */
-      const enableSend = () => {
-        if (!recording()) return
-        const send = find(SEND)
-        if (send === null) return
-        if (send.disabled) send.disabled = false
-        if (send.getAttribute('aria-disabled') === 'true') send.setAttribute('aria-disabled', 'false')
-      }
-
-      // ---- Recovery across chat switches -------------------------------------------
-      // The shipped recorder discards its take when the composer unmounts (chat switch).
-      // A silent parallel tap keeps a second copy of the same microphone; when the
-      // recorder is cancelled we transcribe that copy and stash the text per
-      // conversation. Returning to that conversation inserts the text into the draft.
-      let tap = null
-      const pendingRecovery = new Map()
-      const PENDING_TTL_MS = 10 * 60 * 1000
-      const sessionOf = () => {
-        const node = document.querySelector('[data-conversation-session]')
-        const value = node?.getAttribute('data-conversation-session')
-        return typeof value === 'string' ? value : ''
-      }
-      const insertIntoComposer = (text) => {
-        const editor = document.querySelector('[data-lexical-editor]')
-        if (editor === null) return false
+    /** A short-lived tab-local outbox for transcripts the session has not accepted. */
+    function createDraftRecovery() {
+      const entries = new Map()
+      const subscribers = new Map()
+      const takes = new Set()
+      const inputOwners = new WeakMap()
+      let nextOwner = 0
+      let nextId = 0
+      let disposed = false
+      const notify = (sessionId) => { for (const subscriber of subscribers.get(sessionId) ?? []) subscriber() }
+      const persist = () => {
+        const saved = [...entries.values()].filter(entry => typeof entry.text === 'string' && entry.text.length <= MAX_PERSISTED_CHARS)
+          .map(({ id, sessionId, text, expires }) => ({ id, sessionId, text, expires }))
         try {
-          editor.focus()
-          const selection = window.getSelection()
-          const range = document.createRange()
-          range.selectNodeContents(editor)
-          range.collapse(false)
-          selection?.removeAllRanges()
-          selection?.addRange(range)
-          return document.execCommand('insertText', false, text) === true
-        } catch {
-          return false
-        }
+          if (saved.length) window.sessionStorage.setItem(RECOVERY_KEY, JSON.stringify(saved))
+          else window.sessionStorage.removeItem(RECOVERY_KEY)
+        } catch {}
       }
-      const startTap = async () => {
-        if (tap !== null) return
-        if (typeof navigator === 'undefined' || navigator.mediaDevices === undefined) return
-        try {
-          const media = await navigator.mediaDevices.getUserMedia({ audio: true })
-          const audio = new AudioContext()
-          await audio.resume()
-          const source = audio.createMediaStreamSource(media)
-          const processor = audio.createScriptProcessor(2048, 1, 1)
-          // The session must be read now: by the time the recorder cancels, the URL and the DOM
-          // already belong to the conversation the user switched to.
-          const state = { media, audio, source, processor, chunks: [], length: 0, session: sessionOf() }
-          processor.onaudioprocess = (event) => {
-            if (state.length >= 16000 * 310) return // the recorder caps at 300 s; never grow past it
-            const block = event.inputBuffer.getChannelData(0)
-            const samples = audio.sampleRate === 16000 ? block : resample(block, audio.sampleRate)
-            const copy = new Float32Array(samples.length)
-            copy.set(samples)
-            state.chunks.push(copy)
-            state.length += copy.length
-          }
-          source.connect(processor)
-          processor.connect(audio.destination)
-          tap = state
-          hello('tap', { stage: 'start', session: state.session.slice(-8) })
-        } catch (error) {
-          hello('tap', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
-        }
+      const deleteEntry = (entry) => {
+        if (entries.get(entry.id) !== entry) return
+        entries.delete(entry.id)
+        clearTimeout(entry.timer)
+        entry.request?.abort()
+        entry.wav = undefined
+        persist()
+        notify(entry.sessionId)
       }
-      const stopTap = async (keep) => {
-        const state = tap
-        tap = null
-        if (state === null) return null
-        try { state.processor.onaudioprocess = null } catch {}
-        try { state.source.disconnect() } catch {}
-        try { for (const track of state.media.getTracks()) track.stop() } catch {}
-        try { await state.audio.close() } catch {}
-        if (!keep) { hello('tap', { stage: 'discard', ms: String(state.length * 1000 / 16000 | 0) }); return null }
-        const wav = encodeWav(state.chunks, state.length, 16000)
-        if (wav.length <= 44) return { text: '', session: state.session }
+      const expiresIn = (entry, time) => {
+        clearTimeout(entry.timer)
+        entry.expires = Date.now() + time
+        entry.timer = setTimeout(() => deleteEntry(entry), time)
+      }
+      try {
+        const raw = window.sessionStorage.getItem(RECOVERY_KEY)
+        const saved = raw && raw.length <= MAX_ENTRIES * (6 * MAX_PERSISTED_CHARS + 512) ? JSON.parse(raw) : []
+        for (const item of Array.isArray(saved) ? saved.slice(-MAX_ENTRIES) : []) {
+          if (!item || typeof item.id !== 'string' || item.id.length > 128 || typeof item.sessionId !== 'string'
+            || item.sessionId.length > 256 || typeof item.text !== 'string' || item.text.trim() === ''
+            || item.text.length > MAX_PERSISTED_CHARS || !Number.isFinite(item.expires) || item.expires <= Date.now()) continue
+          const entry = { id: item.id, sessionId: item.sessionId, text: item.text }
+          expiresIn(entry, Math.min(TEXT_TTL, item.expires - Date.now()))
+          entries.set(entry.id, entry)
+        }
+        if (raw) persist()
+      } catch {}
+
+      const release = (take) => {
+        stopCapture(take)
+        clearTimeout(take.retentionTimer)
+        take.chunks = []
+        takes.delete(take)
+      }
+      const decode = async (entry) => {
+        if (!entry.wav || entry.request || disposed || entries.get(entry.id) !== entry) return
+        const request = new AbortController()
+        entry.status = 'busy'
+        entry.request = request
+        const timer = setTimeout(() => request.abort(), RECOVERY_TIMEOUT)
+        expiresIn(entry, RECOVERY_TIMEOUT + 1_000)
+        notify(entry.sessionId)
+        let keepAudio = false
         try {
           const response = await fetch('/api/tinyasr/transcribe', {
-            method: 'POST', credentials: 'same-origin', headers: WRITE,
-            body: JSON.stringify({ audio: toBase64(wav), language: 'auto' }),
+            method: 'POST', credentials: 'same-origin', headers: WRITE, signal: request.signal,
+            body: JSON.stringify({ audio: toBase64(entry.wav), providerId: entry.providerId, language: entry.language }),
           })
           const body = await response.json().catch(() => ({}))
-          return { text: typeof body.text === 'string' ? body.text : '', session: state.session }
-        } catch (error) {
-          hello('recover', { stage: 'failed', message: String(error?.message ?? error).slice(0, 120) })
-          return { text: '', session: state.session }
-        }
-      }
-      const waitingLogged = new Set()
-      const flushRecovery = () => {
-        if (pendingRecovery.size === 0) return
-        const now = Date.now()
-        for (const [key, entry] of pendingRecovery) {
-          if (now - entry.at > PENDING_TTL_MS) { pendingRecovery.delete(key); hello('recover', { stage: 'expired', session: key.slice(-8) }) }
-        }
-        if (pendingRecovery.size === 0) return
-        if (tap !== null) return
-        const session = sessionOf()
-        if (session === '' || !pendingRecovery.has(session)) {
-          // The text waits for its own conversation: log the mismatch once per session.
-          for (const key of pendingRecovery.keys()) {
-            if (key !== session && !waitingLogged.has(key)) {
-              waitingLogged.add(key)
-              hello('recover', { stage: 'waiting', for: key.slice(-8), session: session.slice(-8) })
-            }
+          if (!response.ok) {
+            entry.status = body.code === 'provider-changed' ? 'provider' : body.code === 'queue-full' ? 'queue'
+              : response.status === 504 ? 'timeout' : 'failed'
+            keepAudio = response.status === 429 || response.status >= 500
+          } else if (typeof body.text === 'string' && body.text.trim() !== '') {
+            entry.status = undefined
+            entry.text = body.text
+          } else {
+            entry.status = 'empty'
           }
-          return
-        }
-        waitingLogged.delete(session)
-        if (document.querySelector('[data-voice-activity]') !== null) return
-        const entry = pendingRecovery.get(session)
-        if (insertIntoComposer(entry.text)) {
-          pendingRecovery.delete(session)
-          hello('recover', { stage: 'inserted', chars: String(entry.text.length), session: session.slice(-8) })
-        }
-      }
-      const recoverCancelledTake = async () => {
-        const result = await stopTap(true)
-        if (result === null) return
-        const text = result.text.trim()
-        if (text === '') return
-        const session = result.session
-        if (session === '') { hello('recover', { stage: 'no-session', chars: String(text.length) }); return }
-        const previous = pendingRecovery.get(session)
-        pendingRecovery.set(session, { text: previous === undefined ? text : `${previous.text} ${text}`, at: Date.now() })
-        hello('recover', { stage: 'stashed', chars: String(text.length), session: session.slice(-8) })
-      }
-
-      // Track the built-in recorder's phase so a dropped recording leaves evidence on the Host.
-      let lastPhase
-      let recordingAt = 0
-      const track = () => {
-        const row = document.querySelector('[data-voice-activity]')
-        const phase = row?.getAttribute('data-voice-activity') ?? 'idle'
-        if (phase === lastPhase) return
-        const previous = lastPhase
-        lastPhase = phase
-        if (phase === 'recording') { recordingAt = Date.now(); void startTap() }
-        hello('voice', { phase, message: (row?.textContent ?? '').slice(0, 140) })
-        if (phase === 'transcribing') void stopTap(false)
-        if (tap !== null && phase !== 'recording' && !(previous === 'recording' && phase === 'idle')) void stopTap(false)
-        // recording → idle without transcribing means the recorder was cancelled (chat switch,
-        // window blur, Escape). The parallel tap turns that into a transcript for the draft.
-        if (previous === 'recording' && phase === 'idle' && recordingAt > 0) {
-          hello('cancel', { ms: String(Date.now() - recordingAt) })
-          void recoverCancelledTake()
+        } catch {
+          entry.status = request.signal.aborted ? 'timeout' : 'failed'
+          keepAudio = true
+        } finally {
+          clearTimeout(timer)
+          entry.request = undefined
+          if (disposed || entries.get(entry.id) !== entry) { entry.wav = undefined; return }
+          if (!keepAudio) entry.wav = undefined
+          expiresIn(entry, entry.text ? TEXT_TTL : RETRY_TTL)
+          notify(entry.sessionId)
+          persist()
         }
       }
 
-      const equalize = () => {
-        track()
-        enableSend()
-        const send = find(SEND)
-        if (send === null) return
-        const rect = send.getBoundingClientRect()
-        if (rect.width < 16 || rect.height < 16) return
-        const radius = getComputedStyle(send).borderRadius
-        const targets = [...voiceButtons(), ...document.querySelectorAll('[data-tinyasr-mic]')]
-        for (const button of targets) {
-          // Important: React re-renders replace inline styles, so keep the size authoritative.
-          button.style.setProperty('width', `${rect.width}px`, 'important')
-          button.style.setProperty('height', `${rect.height}px`, 'important')
-          button.style.setProperty('min-width', `${rect.width}px`, 'important')
-          button.style.setProperty('border-radius', radius, 'important')
-        }
-        if (targets.length === 0) return
-        const report = `${Math.round(rect.width)}x${Math.round(rect.height)}/${targets.length}`
-        if (report !== fitReported) { fitReported = report; hello('fit', { size: report }) }
-      }
-
-      let sending = false
-      const onClick = (event) => {
-        if (sending) return
-        const target = event.target instanceof Element ? event.target.closest('button') : null
-        if (target === null) return
-        const label = target.getAttribute('aria-label') ?? ''
-        const isPrimary = SEND.test(label) || target.matches('button[class*="primary"]')
-        if (!isPrimary) return
-        // Only while a recording is active: otherwise the composer's own action must run.
-        if (!recording()) return
-        const stop = ourMic() ?? findStop()
-        if (stop === null) return
-        event.preventDefault()
-        event.stopPropagation()
-        sending = true
-        hello('send-stop', { stage: 'intercept' })
-        try { stop.click() } catch { sending = false; return }
-        const started = Date.now()
-        const wait = setInterval(() => {
-          const row = document.querySelector('[data-voice-activity]')
-          const phase = row?.getAttribute('data-voice-activity')
-          const busy = oursBusy() || (row !== null && phase !== 'feedback')
-          if (busy && Date.now() - started < 20000) return
-          clearInterval(wait)
-          sending = false
-          // Feedback means nothing was transcribed; sending the old draft would be wrong.
-          if (row !== null && phase === 'feedback') return
-          const draft = () => {
-            const field = document.querySelector('[contenteditable="true"], textarea')
-            return (field?.innerText ?? field?.value ?? '').trim()
+      return {
+        begin(sessionId, inputActions, input) {
+          if (disposed || takes.size >= 2 || [...takes].some(take => !take.capture.signal.aborted)) return null
+          let span
+          try { span = inputActions.captureInsertion() } catch { return null }
+          if (!inputOwners.has(inputActions)) inputOwners.set(inputActions, ++nextOwner)
+          const take = { sessionId, owner: inputOwners.get(inputActions), span: { ...span, start: span.end },
+            stamp: input?.draftRev === span.draftRev ? draftStamp(input) : undefined,
+            capture: new AbortController(), length: 0, chunks: [] }
+          takes.add(take)
+          void startCapture(take)
+          return take
+        },
+        freeze(take) {
+          if (!takes.has(take)) return
+          stopCapture(take)
+          take.retentionTimer ??= setTimeout(() => release(take), RECOVERY_TIMEOUT)
+        },
+        release,
+        recover(take) {
+          if (disposed || !takes.has(take)) return
+          const { sessionId, owner, span, stamp, providerId, language } = take
+          const wav = take.length > 0 && providerId ? encodeWav(take.chunks, 16000) : undefined
+          release(take)
+          if (take.otherProvider) return
+          const entry = { id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${++nextId}`,
+            sessionId, owner, span, stamp, providerId, language, wav,
+            status: !providerId || take.captureFailed ? 'unavailable' : 'empty' }
+          // At most two recovery WAVs in browser memory, including retryable results.
+          const audio = [...entries.values()].filter(item => item.wav)
+          if (wav && audio.length >= 2) deleteEntry(audio[0])
+          while (entries.size >= MAX_ENTRIES) deleteEntry(entries.values().next().value)
+          entries.set(entry.id, entry)
+          if (wav) void decode(entry)
+          else { expiresIn(entry, RETRY_TTL); notify(sessionId) }
+        },
+        list: (sessionId) => [...entries.values()].filter(entry => entry.sessionId === sessionId && entry.expires > Date.now()),
+        subscribe(sessionId, subscriber) {
+          if (!subscribers.has(sessionId)) subscribers.set(sessionId, new Set())
+          subscribers.get(sessionId).add(subscriber)
+          return () => {
+            const callbacks = subscribers.get(sessionId)
+            callbacks?.delete(subscriber)
+            if (callbacks?.size === 0) subscribers.delete(sessionId)
           }
-          const before = draft()
-          hello('send-stop', { stage: 'before-send', chars: String(before.length) })
-          if (before.length === 0) { hello('send-stop', { stage: 'empty-draft' }); return }
-          const again = find(SEND)
-          if (again === null) { hello('send-stop', { stage: 'no-send-button' }); return }
-          if (again.disabled) again.disabled = false
-          again.click()
-          setTimeout(() => {
-            const after = draft()
-            hello('send-stop', { stage: 'after-send', chars: String(after.length) })
-            // The click did not submit: retry once with a fresh event.
-            if (after.length > 0) {
-              const retry = find(SEND)
-              if (retry !== null) { if (retry.disabled) retry.disabled = false; retry.click() }
-            }
-          }, 500)
-        }, 150)
-      }
-
-      let scheduled = false
-      const schedule = () => {
-        if (scheduled) return
-        scheduled = true
-        setTimeout(() => { scheduled = false; equalize() }, 150)
-      }
-      const observer = new MutationObserver(schedule)
-      observer.observe(document.body, { childList: true, subtree: true })
-      const timer = setInterval(equalize, 2000)
-      const watcher = setInterval(() => { track(); enableSend(); flushRecovery() }, 250)
-      document.addEventListener('click', onClick, true)
-      // The built-in recorder cancels on focus loss and page hiding. While a recording is
-      // active these capture listeners run first (they are registered at boot) and keep the
-      // recorder alive: switching windows must not throw the take away. Escape still cancels.
-      const holdBlur = (event) => {
-        if (!recording()) return
-        event.stopImmediatePropagation()
-        hello('hold', { kind: 'blur' })
-      }
-      const holdVisibility = (event) => {
-        if (!document.hidden || !recording()) return
-        event.stopImmediatePropagation()
-        hello('hold', { kind: 'hidden' })
-      }
-      const onBlur = () => { if (recording()) hello('cancel-risk', { kind: 'window-blur' }) }
-      const onVisibility = () => { if (document.hidden && recording()) hello('cancel-risk', { kind: 'page-hidden' }) }
-      const onEscape = (event) => { if (event.key === 'Escape' && recording()) hello('cancel-risk', { kind: 'escape' }) }
-      window.addEventListener('blur', holdBlur, true)
-      document.addEventListener('visibilitychange', holdVisibility, true)
-      window.addEventListener('blur', onBlur)
-      document.addEventListener('visibilitychange', onVisibility)
-      window.addEventListener('keydown', onEscape)
-      equalize()
-      return () => {
-        observer.disconnect()
-        clearInterval(timer)
-        clearInterval(watcher)
-        document.removeEventListener('click', onClick, true)
-        window.removeEventListener('blur', holdBlur, true)
-        document.removeEventListener('visibilitychange', holdVisibility, true)
-        window.removeEventListener('blur', onBlur)
-        document.removeEventListener('visibilitychange', onVisibility)
-        window.removeEventListener('keydown', onEscape)
+        },
+        insert(entry, inputActions, input, manual = false) {
+          if (entries.get(entry.id) !== entry || !entry.text || input?.phase !== 'plain') return false
+          try {
+            const current = inputActions.captureInsertion()
+            let span
+            if (manual) span = { ...current, start: current.end }
+            else if (entry.owner === inputOwners.get(inputActions) && entry.span?.draftRev === current.draftRev) span = entry.span
+            else if (entry.owner !== inputOwners.get(inputActions) && entry.stamp !== undefined
+              && input.draftRev === current.draftRev && entry.stamp === draftStamp(input)) span = { ...entry.span, draftRev: current.draftRev }
+            if (!span || !inputActions.insertText(entry.text, span)) return false
+          } catch { return false }
+          try { inputActions.persistDraft() } catch {} // The editor already accepted the edit; do not duplicate it.
+          deleteEntry(entry)
+          return true
+        },
+        retry: decode,
+        dismiss: deleteEntry,
+        dispose() {
+          disposed = true
+          for (const take of takes) release(take)
+          for (const entry of entries.values()) {
+            clearTimeout(entry.timer)
+            entry.request?.abort()
+            entry.wav = undefined
+          }
+          entries.clear(); subscribers.clear()
+        },
       }
     }
 
+    /** Observe the rc.2 stock activity only within the card that owns this slot. */
+    function watchComposer({ card, sessionId, inputActions, latest, recovery, flush, conversationT, onPhase }) {
+      const occurrence = card.closest('[data-conversation-session]')
+      if (!occurrence || occurrence.getAttribute('data-conversation-session') !== sessionId) return () => {}
+      const embedded = occurrence.getAttribute('data-conversation-variant') === 'embedded'
+      const ownsCard = () => card.isConnected && card.closest('[data-conversation-session]') === occurrence
+        && occurrence.getAttribute('data-conversation-session') === sessionId
+      const offstage = () => !embedded && latest.current.panel != null
+      const row = () => card.querySelector(VOICE_ROW)
+      const phaseOf = () => row()?.getAttribute('data-voice-activity') ?? 'idle'
+      const buttons = () => [...(row()?.querySelectorAll(ROUND_BUTTON) ?? [])]
+      const sendButton = () => {
+        const localized = conversationT?.('input.send')
+        return [...card.querySelectorAll('button[class*="primary"][aria-label]')].find(button => {
+          const label = button.getAttribute('aria-label') ?? ''
+          return localized && localized !== 'input.send' ? localized === label : SEND_LABEL.test(label)
+        })
+      }
+      let take = null
+      let phase = 'idle'
+      let sendIntent
+      let enabled
+      let ambientCancel = false
+      let mounted = true
+      const release = () => {
+        if (take) recovery.release(take)
+        take = null
+        sendIntent = undefined
+        ambientCancel = false
+      }
+      const emptyDraft = () => latest.current.input?.draft === '' && latest.current.input?.attachmentIds?.length === 0
+      const restoreSend = (nativeBecameEnabled = false) => {
+        if (!enabled) return
+        if (!nativeBecameEnabled && ownsCard() && sendButton() === enabled) enabled.disabled = true
+        enabled = undefined
+      }
+      const sync = () => {
+        if (!mounted || !ownsCard()) return
+        const next = phaseOf()
+        const previous = phase
+        phase = next
+        if (next !== previous) {
+          onPhase(next)
+          if (next === 'requesting' || (next === 'recording' && take === null)) {
+            release()
+            if (!offstage()) take = recovery.begin(sessionId, inputActions, latest.current.input)
+          } else if (next === 'transcribing' || next === 'feedback') {
+            if (take) recovery.freeze(take)
+            ambientCancel = false
+            if (next === 'feedback') sendIntent = undefined
+          } else if (next === 'idle') {
+            const expected = sendIntent
+            if (ambientCancel && take && (previous === 'recording' || previous === 'requesting')) {
+              const interrupted = take
+              take = null
+              recovery.recover(interrupted)
+            }
+            release()
+            restoreSend(!emptyDraft())
+            // Rc.2 publishes idle after accepting the transcript; conflict, empty, and failure publish feedback.
+            // An exact +1 revision proves this click did not include an unrelated draft edit or clear.
+            if (previous === 'transcribing' && expected !== undefined && ownsCard() && !offstage()
+              && latest.current.input?.phase === 'plain' && JSON.stringify(latest.current.input.attachmentIds) === expected.attachments
+              && inputActions.captureInsertion().draftRev === expected.rev + 1 && sendButton()?.disabled === false) inputActions.submit()
+            flush()
+          }
+        }
+        if (offstage()) {
+          sendIntent = undefined
+          restoreSend()
+          // A resident composer keeps its native recorder; ask it to finish to its own draft.
+          if (phase === 'recording' && buttons().length === 2) buttons()[1].click()
+          return
+        }
+        if (phase === 'recording' && buttons().length === 2 && latest.current.input?.phase === 'plain' && emptyDraft()
+          && card.querySelector('[data-composer-input][contenteditable="true"]')) {
+          const send = sendButton()
+          if (send !== enabled) restoreSend()
+          if (send?.disabled) { enabled = send; send.disabled = false }
+        } else restoreSend(!emptyDraft())
+      }
+      const onClick = (event) => {
+        const button = event.target?.closest?.('button')
+        if (!button || !ownsCard()) return
+        const controls = buttons()
+        // Stock row owns these exclusively: Cancel/Discard first, and Stop second while recording.
+        if (button === controls[0]) { release(); return }
+        const currentPhase = phaseOf()
+        if (button === controls[1] && currentPhase === 'recording') {
+          if (event.isTrusted === true) sendIntent = undefined
+          restoreSend(!emptyDraft())
+          return
+        }
+        if (event.isTrusted !== true || offstage() || button !== sendButton()
+          || !['requesting', 'recording', 'transcribing'].includes(currentPhase)) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (currentPhase === 'requesting' || (currentPhase === 'recording' && controls.length !== 2)) return
+        sendIntent ??= { rev: inputActions.captureInsertion().draftRev, attachments: JSON.stringify(latest.current.input?.attachmentIds) }
+        if (currentPhase === 'recording') controls[1].click()
+      }
+      const escape = (event) => {
+        if (event.key === 'Escape' && ownsCard() && (phaseOf() !== 'idle' || take)) release()
+      }
+      // Stock cancels these interruptions. Preserve the take as draft-only without swallowing global events.
+      const blur = () => { if (ownsCard() && phaseOf() === 'recording') { ambientCancel = true; sendIntent = undefined } }
+      const hidden = () => {
+        if (document.hidden && ownsCard() && ['requesting', 'recording'].includes(phaseOf())) { ambientCancel = true; sendIntent = undefined }
+      }
+      const observer = new MutationObserver(sync)
+      observer.observe(card, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-voice-activity'] })
+      card.addEventListener('click', onClick, true)
+      document.addEventListener('keydown', escape, true)
+      window.addEventListener('blur', blur, true)
+      document.addEventListener('visibilitychange', hidden, true)
+      onPhase(phase)
+      sync()
+      return Object.assign(() => {
+        mounted = false
+        observer.disconnect()
+        card.removeEventListener('click', onClick, true)
+        document.removeEventListener('keydown', escape, true)
+        window.removeEventListener('blur', blur, true)
+        document.removeEventListener('visibilitychange', hidden, true)
+        restoreSend()
+        sendIntent = undefined
+        const active = take
+        take = null
+        if (active) {
+          recovery.freeze(active)
+          // React may run layout-effect cleanup before the old card leaves the DOM.
+          queueMicrotask(() => {
+            if (!ownsCard() || offstage()) recovery.recover(active)
+            else recovery.release(active) // plugin reload or non-navigation teardown
+          })
+        }
+      }, { sync })
+    }
 
-    const MIC_CSS = `
-.tasr-mic { width:32px; height:32px; flex:none; display:grid; place-items:center; padding:0; border-radius:50%; cursor:pointer;
-  border:0.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.3)); background:transparent; color:inherit; }
-.tasr-mic:hover:not([disabled]) { background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12)); }
-.tasr-mic[data-recording="true"] { background:#e5484d; border-color:#e5484d; color:#fff; }
-.tasr-mic[disabled] { opacity:.5; cursor:default; }
-.tasr-mic-stop { width:10px; height:10px; border-radius:2px; background:currentColor; }
-.tasr-mic-time { font-size:12px; color:var(--dsw-alias-label-secondary,#5f5f5f); white-space:nowrap; }
-.tasr-mic-msg { font-size:12px; color:var(--dsw-alias-state-error-primary,#c0392b); white-space:nowrap; }
-`
+    function RecoveryComposer({ sessionId, inputActions, useInput, usePanelInfo, recovery, conversationT }) {
+      const t = localTranslator()
+      const anchor = React.useRef(null)
+      const connection = React.useRef(null)
+      const input = useInput(inputSnapshot)
+      const panel = usePanelInfo?.(activePanel)
+      const latest = React.useRef({ input, panel })
+      latest.current = { input, panel }
+      const [, refresh] = React.useState(0)
+      const [voicePhase, setVoicePhase] = React.useState('idle')
+      React.useLayoutEffect(() => {
+        const card = anchor.current?.closest('[data-composer-card]')
+        if (!card || !inputActions || typeof sessionId !== 'string' || sessionId === '') return
+        const canInsert = () => {
+          const occurrence = card.closest('[data-conversation-session]')
+          return card.isConnected && occurrence?.getAttribute('data-conversation-session') === sessionId
+            && (latest.current.panel == null || occurrence.getAttribute('data-conversation-variant') === 'embedded')
+            && !card.querySelector(VOICE_ROW)
+        }
+        const flush = () => {
+          if (!canInsert()) return
+          for (const entry of recovery.list(sessionId)) {
+            if (recovery.insert(entry, inputActions, latest.current.input)) break
+          }
+        }
+        const changed = () => { flush(); refresh(value => value + 1) }
+        const unsubscribe = recovery.subscribe(sessionId, changed)
+        const dispose = watchComposer({ card, sessionId, inputActions, latest, recovery, flush, conversationT, onPhase: setVoicePhase })
+        connection.current = { sync: dispose.sync, flush, canInsert }
+        changed()
+        return () => { connection.current = null; unsubscribe(); dispose() }
+      }, [sessionId, inputActions, recovery, conversationT])
+      React.useLayoutEffect(() => { connection.current?.sync?.(); connection.current?.flush() }, [panel, input?.phase, input?.draftRev, input?.attachmentIds])
+
+      const entries = recovery.list(sessionId)
+      const control = (label, onClick, disabled = false) => h('button', {
+        type: 'button', onClick, disabled, onMouseDown: event => event.preventDefault(),
+      }, t(label))
+      const status = { busy: 'recovering', provider: 'recoverProvider', queue: 'recoverQueue', timeout: 'recoverTimeout',
+        failed: 'micFailed', empty: 'micEmpty', unavailable: 'recoverUnavailable' }
+      return h('div', { ref: anchor, 'data-tinyasr-composer': '', style: { display: entries.length ? 'grid' : 'none' } },
+        h('style', null, RECOVERY_CSS),
+        entries.map(entry => h('div', { key: entry.id, className: 'tasr-recovery' },
+          entry.text ? h('details', null, h('summary', null, t('recoverConflict')), h('p', null, entry.text))
+            : h('span', { role: 'status' }, t(status[entry.status] ?? 'micFailed')), ' ',
+          entry.text ? control('insert', () => {
+            if (connection.current?.canInsert()) recovery.insert(entry, inputActions, latest.current.input, true)
+          }, input?.phase !== 'plain' || voicePhase !== 'idle') : null,
+          entry.wav && entry.status !== 'busy' ? control('recoverRetry', () => void recovery.retry(entry)) : null,
+          control('recoverDismiss', () => recovery.dismiss(entry)))))
+    }
 
     /** Encode collected f32 blocks into a canonical 16 kHz mono PCM16 WAV. */
-    function encodeWav(chunks, total, sampleRate) {
+    function encodeWav(chunks, sampleRate) {
       const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0)
       const buffer = new ArrayBuffer(44 + length * 2)
       const view = new DataView(buffer)
@@ -1086,215 +985,26 @@ window.__ModuleLoader__.load({
       return new Uint8Array(buffer, 0, 44 + length * 2)
     }
 
-    /**
-     * The plugin's own microphone button. It does not cancel when the window
-     * loses focus, keeps recording until Stop or Send, and sends the canonical
-     * WAV to the Host for transcription.
-     */
-    function MicRecorder(props) {
-      const t = localTranslator()
-      const [phase, setPhase] = React.useState('idle')
-      const [seconds, setSeconds] = React.useState(0)
-      const [message, setMessage] = React.useState('')
-      const run = React.useRef(null)
-      const startRef = React.useRef(null)
-      const stopRef = React.useRef(null)
-      const button = React.useRef(null)
-      const pending = React.useRef('')
-
-      const mark = (value) => {
-        try {
-          if (value === undefined) delete document.documentElement.dataset.tinyasrMic
-          else document.documentElement.dataset.tinyasrMic = value
-        } catch {}
-      }
-
-      const finish = async (session, insert) => {
-        if (run.current !== session) return
-        run.current = null
-        mark('busy')
-        clearInterval(session.timer)
-        try { session.processor.onaudioprocess = null } catch {}
-        try { session.source.disconnect() } catch {}
-        try { for (const track of session.media.getTracks()) track.stop() } catch {}
-        try { await session.audio.close() } catch {}
-        setSeconds(0)
-        try {
-          if (!insert) return
-          const wav = encodeWav(session.chunks, session.length, 16000)
-          if (wav.length <= 44) { setMessage(t('micEmpty')); return }
-          setPhase('sending')
-          const response = await fetch('/api/tinyasr/transcribe', {
-            method: 'POST', credentials: 'same-origin', headers: WRITE,
-            body: JSON.stringify({ audio: toBase64(wav), language: 'auto' }),
-          })
-          const payload = await response.json().catch(() => ({}))
-          if (!response.ok) throw new Error(payload.error ?? String(response.status))
-          const text = typeof payload.text === 'string' ? payload.text : ''
-          if (text.trim() !== '') {
-            let inserted = false
-            try { inserted = props.inputActions?.insertText?.(text, session.span) === true } catch {}
-            if (!inserted) {
-              // The draft may have moved while recording: retry at the current caret once.
-              try { inserted = props.inputActions?.insertText?.(text, props.inputActions?.captureInsertion?.()) === true } catch {}
-            }
-            if (!inserted) {
-              // Never touch the clipboard: that side effect opened unrelated windows.
-              pending.current = text
-              setMessage(t('insertFailed'))
-              hello('mic', { stage: 'insert-failed' })
-            } else {
-              hello('mic', { stage: 'insert-ok' })
-            }
-          } else {
-            setMessage(t('micEmpty'))
-          }
-        } catch (error) {
-          setMessage(`${t('micFailed')}: ${String(error?.message ?? error)}`)
-          hello('mic', { stage: 'error', message: String(error?.message ?? error).slice(0, 200) })
-        } finally {
-          mark(undefined)
-          setPhase('idle')
-          try { window.dispatchEvent(new CustomEvent('tinyasr:transcribed')) } catch {}
-        }
-      }
-
-      const start = async () => {
-        if (run.current !== null) return
-        setMessage('')
-        setSeconds(0)
-        const span = props.inputActions?.captureInsertion?.()
-        let media
-        try {
-          media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
-        } catch (error) {
-          setMessage(t('micDenied'))
-          hello('mic', { stage: 'denied', message: String(error?.message ?? error) })
-          return
-        }
-        let audio
-        try {
-          audio = new AudioContext()
-          await audio.resume()
-        } catch {
-          for (const track of media.getTracks()) track.stop()
-          setMessage(t('micFailed'))
-          hello('mic', { stage: 'audio-context-failed' })
-          return
-        }
-        const source = audio.createMediaStreamSource(media)
-        const processor = audio.createScriptProcessor(4096, 1, 1)
-        const session = { audio, media, source, processor, chunks: [], length: 0, span, timer: undefined }
-        processor.onaudioprocess = (event) => {
-          const block = event.inputBuffer.getChannelData(0)
-          const samples = audio.sampleRate === 16000 ? block : resample(block, audio.sampleRate)
-          const copy = new Float32Array(samples.length)
-          copy.set(samples)
-          session.chunks.push(copy)
-          session.length += copy.length
-        }
-        source.connect(processor)
-        processor.connect(audio.destination)
-        session.timer = setInterval(() => {
-          setSeconds((value) => {
-            const next = value + 1
-            // Keep one recording below the Host's 120 s / 4 MB speech limits.
-            if (next >= 120) setTimeout(() => { stop(true) }, 0)
-            return next
-          })
-        }, 1000)
-        run.current = session
-        mark('recording')
-        setPhase('recording')
-        hello('mic', { stage: 'recording', rate: String(audio.sampleRate) })
-      }
-
-      const stop = (insert = true) => {
-        const session = run.current
-        if (session !== null) void finish(session, insert)
-      }
-
-      React.useEffect(() => () => { stop(false) }, [])
-      React.useEffect(() => {
-        const onKey = (event) => {
-          if (!event.altKey || event.code !== 'KeyV' || event.ctrlKey || event.metaKey) return
-          event.preventDefault()
-          if (run.current === null) { if (typeof startRef.current === 'function') void startRef.current() }
-          else stop(true)
-        }
-        window.addEventListener('keydown', onKey)
-        return () => { window.removeEventListener('keydown', onKey) }
-      }, [])
-
-      startRef.current = start
-      stopRef.current = stop
-      const recording = phase === 'recording'
-
-      return h(React.Fragment, null,
-        h('style', null, MIC_CSS),
-        h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px', flex: 'none' } },
-          h('button', {
-            ref: button, type: 'button', className: 'tasr-mic', 'data-tinyasr-mic': '',
-            'data-recording': recording ? 'true' : 'false',
-            disabled: props.locked === true || phase === 'sending',
-            'aria-label': recording ? t('micStop') : t('micStart'),
-            title: recording ? t('micStop') : t('micStart'),
-            onClick: () => { if (run.current === null) { void start() } else { stop(true) } },
-          },
-          recording
-            ? h('span', { className: 'tasr-mic-stop' })
-            : h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
-              h('path', { d: 'M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' }))),
-          recording && h('span', { className: 'tasr-mic-time' }, `${seconds} ${t('secShort')}`),
-          pending.current !== '' && h('button', {
-            type: 'button', className: 'tasr-btn', style: { height: '26px', padding: '0 10px' },
-            onClick: () => {
-              const text = pending.current
-              let ok = false
-              try { ok = props.inputActions?.insertText?.(text, props.inputActions?.captureInsertion?.()) === true } catch {}
-              if (ok) { pending.current = ''; setMessage('') } else { setMessage(t('insertFailed')) }
-            },
-          }, t('insert')),
-          message !== '' && h('span', { className: 'tasr-mic-msg' }, message)))
-    }
-
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        try {
-          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && window.__tinyasrErrorHook !== true) {
-            window.__tinyasrErrorHook = true
-            window.addEventListener('unhandledrejection', (event) => {
-              hello('error', { kind: 'rejection', message: String(event.reason?.message ?? event.reason).slice(0, 200) })
-            })
-            window.addEventListener('error', (event) => {
-              hello('error', { kind: 'error', message: String(event.message ?? event.error?.message ?? event).slice(0, 200) })
-            })
-          }
-          // `locale` is declared in inject; the guard rejects undeclared service reads.
-          try { if (ctx.locale?.register !== undefined) ctx.locale.register(NS, { ru, en }) } catch {}
-          ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
-            name: 'plugins.bundle.config', key: 'dsh-tinyasr', locale: NS,
-          }, Card))
-          // The live button is intentionally not registered: it replaced the standard
-          // microphone in the composer and its panel did not produce text. The Host API
-          // (/api/tinyasr/live/*) stays for a later, properly tested entry point.
-          // The own microphone is disabled: it crashed the renderer with repeated uncaught
-          // errors before this was fixed, and the built-in recorder is the stable path.
-          if (OWN_MIC) {
-            ctx.slots.inject('conversation.input.activity', () => ctx.slots.register({
-              name: 'conversation.input.activity', id: 'tinyasr-mic', locale: NS,
-            }, MicRecorder))
-          }
-          void LiveVoice
-          if (typeof document !== 'undefined' && typeof ctx.effect === 'function') {
-            ctx.effect(() => installComposerPolish(), 'tinyasr: composer polish')
-          }
-          hello('applied', { slots: 'config' })
-        } catch (error) {
-          hello('failed', { error: String(error?.message ?? error) })
-          throw error
+        const recovery = createDraftRecovery()
+        let conversationT
+        try { ctx.locale?.register(NS, { ru, en }); conversationT = ctx.locale?.bind?.('conversation') } catch {}
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config', key: 'dsh-tinyasr', locale: NS,
+        }, Card))
+        ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
+          name: 'conversation.input.overlay', id: 'tinyasr-recovery', locale: NS,
+        }, props => RecoveryComposer({ ...props, recovery, conversationT })))
+        if (typeof document !== 'undefined' && typeof ctx.effect === 'function') {
+          ctx.effect(() => {
+            const pageHide = (event) => { if (!event.persisted) recovery.dispose() }
+            window.addEventListener('pagehide', pageHide)
+            return () => { window.removeEventListener('pagehide', pageHide); recovery.dispose() }
+          }, 'tinyasr: draft recovery')
         }
+        hello('applied')
       },
     }
   },

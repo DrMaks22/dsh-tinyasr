@@ -1,16 +1,14 @@
 # Public template for `dsh-tinyasr`.
 #
-# Copy this file over `cordis.patch.yml` before publishing or installing on
-# another machine: the working file in this repository carries absolute paths of
-# the machine it was developed on, and those must never ship.
+# The published `cordis.patch.yml` matches this template. If a linked checkout
+# uses a different patch on this machine, `npm run pack:release` stages the
+# template without replacing the working file.
 #
 # Paths below point at a checkout of https://github.com/dkaraush/tinyasr that was
-# built with `cargo build --release` (binaries in `target/release`) and whose
-# models were downloaded by its `download-models` helper into `models/`.
-# The model file name depends on the tinyasr release; point `model` at it (a
-# symlink such as models/tinyasr.tzf.gz keeps the configuration readable).
-# Override them through the plugin configuration card or the plugin config in
-# `~/.dsh/profiles/<profile>/` instead of editing this file on every machine.
+# built with `cargo build --release` (binaries in `target/release`). The pinned
+# checkout in the README contains the model files and Silero VAD. Point `model`
+# to the chosen file, or create the `models/tinyasr.tzf.gz` alias as documented.
+# Set machine-specific paths in the profile override or a local linked bundle.
 - insert:
     - id: speech-to-text
       name: '@deepseek-ai/dsh-experimental-speech-to-text'

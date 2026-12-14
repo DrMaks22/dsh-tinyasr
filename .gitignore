@@ -2,6 +2,7 @@
 cordis.patch.yml.local
 *.corrupt-*
 *.tgz
+docs/index.json
 
 # Captured audio, telemetry and the local corpus stay on the machine.
 data/

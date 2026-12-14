@@ -5,19 +5,20 @@ import { registerLiveRoutes } from '../lib/live.js'
 /** Minimal webServer stand-in shared by the live-route tests. */
 function server() {
   const handlers = new Map()
+  const admission = new Map()
   return {
-    handlers,
-    register({ path, handler }) { handlers.set(path, handler); return () => handlers.delete(path) },
+    handlers, admission,
+    register({ path, handler, auth }) { handlers.set(path, handler); admission.set(path, auth); return () => handlers.delete(path) },
     getOrigin() { return 'http://127.0.0.1:1' },
   }
 }
 
-async function call(webServer, path, body) {
+async function call(webServer, path, body, headers = {}) {
   const handler = webServer.handlers.get(path)
   assert.ok(handler, `route ${path} is registered`)
   const request = {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-tinyasr': '1' },
+    headers: { 'content-type': 'application/json', 'x-tinyasr': '1', ...headers },
     socket: { remoteAddress: '127.0.0.1' },
   }
   const chunks = [Buffer.from(JSON.stringify(body ?? {}))]
@@ -33,12 +34,47 @@ async function call(webServer, path, body) {
   return { status: response.statusCode, json }
 }
 
+test('legacy live routes require Host admission and a JSON mutation request', async () => {
+  const webServer = server()
+  const provider = { plainFiles: async () => ({ model: '/nonexistent/model', vad: '/nonexistent/vad' }) }
+  registerLiveRoutes(
+    { get: () => webServer },
+    { config: {}, provider },
+  )
+  assert.equal(webServer.admission.size, 3)
+  for (const [path, auth] of webServer.admission) {
+    assert.equal(auth, 'required', path)
+    assert.equal((await call(webServer, path, {}, { 'content-type': 'text/plain' })).status, 415)
+  }
+})
+
+test('cancelling a live session during model preparation does not start a late child', { timeout: 1000 }, async () => {
+  const webServer = server()
+  let start, prepare
+  const started = new Promise(resolve => { start = resolve })
+  const warnings = []
+  const provider = { plainFiles() { start(); return new Promise(resolve => { prepare = resolve }) } }
+  registerLiveRoutes(
+    { get: () => webServer },
+    { config: { autoLanguages: ['ru', 'en'], primaryLanguage: 'ru', threads: 1, beam: 1, serveBinary: '/missing/tinyasr-serve' },
+      provider, logger: { warn(...args) { warnings.push(args) } } },
+  )
+  const id = 'preparing'
+  const pending = call(webServer, '/api/tinyasr/live/chunk', { id, samples: Buffer.alloc(64).toString('base64') })
+  await started
+  await call(webServer, '/api/tinyasr/live/cancel', { id })
+  prepare({ model: '/path/model', vad: '/path/vad' })
+  const result = await pending
+  assert.equal(result.status, 409)
+  assert.deepEqual(warnings, [])
+})
+
 test('a missing live worker binary is reported instead of killing the Host', async () => {
   const webServer = server()
   const provider = { plainFiles: async () => ({ model: '/nonexistent/model', vad: '/nonexistent/vad' }) }
   registerLiveRoutes(
     { get: (name) => (name === 'webServer' ? webServer : undefined), logger: { warn() {} } },
-    { config: { serveBinary: '/nonexistent/tinyasr-serve', threads: 1, beam: 1 }, provider, logger: { warn() {} } },
+    { config: { serveBinary: '/nonexistent/tinyasr-serve', autoLanguages: ['ru', 'en'], threads: 1, beam: 1 }, provider, logger: { warn() {} } },
   )
   const samples = Buffer.alloc(64).toString('base64')
   const first = await call(webServer, '/api/tinyasr/live/chunk', { id: 'probe', samples })
@@ -55,7 +91,7 @@ test('live cancel cleans a session without throwing', async () => {
   const provider = { plainFiles: async () => ({ model: '/nonexistent/model', vad: '/nonexistent/vad' }) }
   registerLiveRoutes(
     { get: (name) => (name === 'webServer' ? webServer : undefined), logger: { warn() {} } },
-    { config: { serveBinary: '/nonexistent/tinyasr-serve', threads: 1, beam: 1 }, provider, logger: { warn() {} } },
+    { config: { serveBinary: '/nonexistent/tinyasr-serve', autoLanguages: ['ru', 'en'], threads: 1, beam: 1 }, provider, logger: { warn() {} } },
   )
   const samples = Buffer.alloc(64).toString('base64')
   await call(webServer, '/api/tinyasr/live/chunk', { id: 'probe', samples })

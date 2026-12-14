@@ -1,4 +1,5 @@
-This bundle runs the tinyasr speech recognizer locally; it does not redistribute it.
+This bundle runs the tinyasr speech recognizer locally. The `native/` files are GPL-3.0-or-later
+adapter sources; the bundle does not distribute the upstream recognizer binaries or models.
 
 - tinyasr, including the model files in tinyasr/models/, is licensed under the
   GNU General Public License v3.0 or later: https://github.com/dkaraush/tinyasr

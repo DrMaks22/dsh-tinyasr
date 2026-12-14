@@ -1,7 +1,18 @@
 # Changelog
 
-All notable changes to this plugin. Entries up to 1.11.0 are local pre-release iterations of the
-1.0 line; the public package starts at 1.2.0.
+All notable changes to this plugin. The public package starts at 1.2.0.
+
+## 1.12.0 — 15 December 2026
+
+- On DSH 0.3.0-rc.2, recover interrupted dictation into the original session's draft without
+  sending it. Use scoped input actions and keep an explicit recovery action if the draft changed.
+- Share the five-minute recording limits with recovery, preserve the recognition language, and
+  use the Host's authenticated routes and public model catalog. Cleanup stays independent of the
+  chat model and defaults to DeepSeek 4.1 Flash.
+- Isolate cancelled resident jobs from their replacements, respect pipe backpressure, and keep
+  settings/glossary writes atomic. Backups no longer copy the mobile credential-bearing file.
+- Native adapter sources and a staging-based `pack:release` make builds reproducible without
+  replacing the local DSH patch. Existing recognition weights and VAD are unchanged.
 
 ## 1.11.0 — 7 December 2026
 
@@ -81,9 +92,8 @@ All notable changes to this plugin. Entries up to 1.11.0 are local pre-release i
 
 ## 1.3.0 — 5 December 2026
 
-- The advertised and selectable language set is Russian and English. Ukrainian is no longer offered
-  in the settings card or the standalone settings page, and the provider no longer lists it; support
-  for other CIS languages is planned.
+- Russian and English were the only language choices in this version. Other CIS languages are
+  planned.
 - Titles, bundle descriptions, README, publishing guide, marketplace entry and the plugin index
   describe the plugin as offline Russian and English dictation.
 - The model file is referenced through a neutral name (`tinyasr.tzf.gz`) so configurations do not

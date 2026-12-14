@@ -1,5 +1,9 @@
 # Публикация dsh-tinyasr
 
+Начиная с 1.12, для архива из связанного с DSH checkout используйте `npm run pack:release`.
+Скрипт упаковывает публичный YAML в отдельном временном каталоге. Обычный `npm pack` откажется
+собирать архив с локальным YAML; копировать публичный патч поверх рабочего больше не нужно.
+
 Практическое руководство: как вывести плагин из личного workspace в публичный GitHub-репозиторий,
 npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → dshmarket). Ничего из описанного здесь
 нельзя выполнять вслепую: сначала прочитайте раздел «Перед публикацией», потому что текущий
@@ -15,7 +19,7 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
 | Релиз | **v1.3.0** с архивом `dsh-tinyasr.tgz` (стабильное имя для `latest/download`) |
 | CI | `test` (зелёный), `publish` (ждёт секрет `NPM_TOKEN`), `pages` (индекс плагина) |
 | DSH-индекс | <https://drmaks22.github.io/dsh-tinyasr/index.json> — проверен родным валидатором DSH |
-| Каталог | PR <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21320>, категория `voice`; ждёт проверку возраста репозитория |
+| Каталог | PR <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21320> принят, категория `voice` |
 | Витрина | <https://github.com/DrMaks22/dsh-plugins> · <https://drmaks22.github.io/dsh-plugins/> |
 | npm | опубликован `dsh-tinyasr@1.6.0` (первый релиз проходит через staged publishing и подтверждается 2FA) |
 | Версия | `package.json` и верхняя запись `CHANGELOG.md` — `1.3.0`, тег `v1.3.0` |
@@ -60,8 +64,8 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
         primaryLanguage: ru
         fallbackLanguage: en
         polish: true
-        polishProvider: auto
-        polishModel: auto
+        polishProvider: deepseek-account
+        polishModel: deepseek-flash
         resident: true
 ```
 
@@ -303,7 +307,7 @@ url: https://github.com/DrMaks22/dsh-tinyasr
 name: DrMaks22/dsh-tinyasr
 category: voice
 description:
-  en: Offline Russian, English and Ukrainian dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer.
+  en: Offline Russian and English dictation for DeepSeek Harness through the local tinyasr recognizer. Other CIS languages can be added later.
 ```
 
 Обязательные поля:

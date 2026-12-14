@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { access, appendFile, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { cpus, homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { createGunzip } from 'node:zlib'
@@ -23,6 +23,7 @@ import { pipeline } from 'node:stream/promises'
 import { Glossary } from './lib/glossary.js'
 import { SettingsStore } from './lib/settings.js'
 import { backupState } from './lib/backup.js'
+import { DECODE_LANGUAGES, LANGUAGE_HINTS, SpeechError, effectiveLanguage, modelLanguages, polishModel } from './lib/contracts.js'
 import { registerRoutes } from './lib/routes.js'
 import { registerLiveRoutes } from './lib/live.js'
 import { installMobileVoiceBridge } from './lib/mobile-bridge.js'
@@ -38,9 +39,6 @@ function expandPath(value) {
 
 /** Host service this plugin cannot work without. */
 export const inject = ['speechToText']
-
-/** Language hints the provider accepts; `auto` decodes in the configured `autoLanguages`. */
-const LANGUAGES = ['auto', 'auto-uk', 'ru', 'en', 'uk']
 
 const MAX_STDOUT_BYTES = 4 * 1024 * 1024
 const MAX_STDERR_BYTES = 64 * 1024
@@ -64,7 +62,7 @@ const POLISH_SYSTEM = [
  * A 6 s limit cut off real 900-character dictations on this machine.
  * @param base - configured timeout in milliseconds.
  * @param chars - transcript length.
- * @returns deadline in milliseconds, capped at 20 s.
+ * @returns deadline in milliseconds, capped at 30 s.
  */
 export function polishDeadline(base, chars) {
   return Math.min(30_000, base + Math.max(0, chars - 200) * 8)
@@ -76,20 +74,52 @@ function acceptable(raw, reply) {
   if (text === '' || text.length > raw.length * 2 + 200) return undefined
   if (/^```/.test(text)) return undefined
   if (/^["'«“].*["'»”]$/s.test(text)) text = text.slice(1, -1).trim()
-  if (text === '' || !/[0-9A-Za-zА-Яа-яЁёЇїІіЄєҐґ]/.test(text)) return undefined
+  if (text === '' || !/[\p{L}\p{N}]/u.test(text)) return undefined
   const ratio = text.length / Math.max(raw.length, 1)
   if (ratio < (raw.length > 40 ? 0.4 : 0.5) || ratio > 1.8) return undefined
   return text
 }
 
-/** Literal, case-insensitive replacements of known mishearings. */
-/** Decode canonical 16 kHz mono PCM16 WAV bytes into f32 samples. */
+/** Read native 16 kHz mono PCM16 WAV, including optional metadata chunks. */
 function pcmSamples(audio) {
   const bytes = Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength)
-  if (bytes.length < 44) return new Float32Array(0)
-  const samples = new Float32Array(Math.floor((bytes.length - 44) / 2))
-  for (let index = 0; index < samples.length; index++) samples[index] = bytes.readInt16LE(44 + index * 2) / 32768
+  const invalid = () => new SpeechError('invalid-audio', 'Expected 16 kHz mono PCM16 WAV', 400)
+  if (bytes.length < 44 || bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.toString('latin1', 8, 12) !== 'WAVE') throw invalid()
+  const end = bytes.readUInt32LE(4) + 8
+  if (end > bytes.length) throw invalid()
+  let format, pcm
+  for (let offset = 12; offset + 8 <= end;) {
+    const id = bytes.toString('latin1', offset, offset + 4)
+    const size = bytes.readUInt32LE(offset + 4)
+    const start = offset + 8
+    if (start + size > end) throw invalid()
+    if (id === 'fmt ' && size >= 16 && format === undefined) format = start
+    if (id === 'data' && pcm === undefined) pcm = bytes.subarray(start, start + size)
+    offset = start + size + (size & 1)
+  }
+  if (format === undefined || pcm === undefined || pcm.length === 0 || pcm.length % 2 !== 0
+    || bytes.readUInt16LE(format) !== 1 || bytes.readUInt16LE(format + 2) !== 1
+    || bytes.readUInt32LE(format + 4) !== 16_000 || bytes.readUInt16LE(format + 14) !== 16) throw invalid()
+  const samples = new Float32Array(pcm.length / 2)
+  for (let index = 0; index < samples.length; index++) samples[index] = pcm.readInt16LE(index * 2) / 32768
   return samples
+}
+
+/** An adapter can ignore abort; don't let it hold the caller or the queue. */
+async function untilAbort(signal, operation) {
+  signal.throwIfAborted()
+  let abort
+  try {
+    return await Promise.race([
+      new Promise((_resolve, reject) => {
+        abort = () => reject(signal.reason)
+        signal.addEventListener('abort', abort, { once: true })
+      }),
+      Promise.resolve().then(operation),
+    ])
+  } finally {
+    signal.removeEventListener('abort', abort)
+  }
 }
 
 /** Literal, case-insensitive replacements of known mishearings. */
@@ -116,11 +146,12 @@ export class TinyAsrProvider {
       id: config.providerId,
       name: 'tinyasr (local, offline)',
       location: 'host-local',
-      languages: LANGUAGES,
+      languages: LANGUAGE_HINTS,
     }
     this.tail = Promise.resolve()
     this.pending = 0
     this.plain = undefined
+    this.lifetime = new AbortController()
     this.worker = config.resident ? new ResidentWorker(config, logger) : undefined
   }
 
@@ -139,13 +170,17 @@ export class TinyAsrProvider {
           await access(plain)
           return plain
         } catch {}
-        const temporary = `${plain}.${process.pid}.tmp`
-        await pipeline(createReadStream(path), createGunzip(), createWriteStream(temporary))
-        await rename(temporary, plain)
+        const temporary = `${plain}.${randomBytes(8).toString('hex')}.tmp`
+        try {
+          await pipeline(createReadStream(path), createGunzip(), createWriteStream(temporary, { mode: 0o600, flags: 'wx' }))
+          await rename(temporary, plain)
+        } finally {
+          await unlink(temporary).catch(() => {})
+        }
         return plain
       }
       return { model: await prepare(model), vad: await prepare(vad), para: para === undefined ? undefined : await prepare(para) }
-    })()
+    })().catch(error => { this.plain = undefined; throw error })
     return this.plain
   }
 
@@ -156,11 +191,12 @@ export class TinyAsrProvider {
    * @returns final text and measured durations.
    */
   transcribe(input, signal) {
+    signal = AbortSignal.any([signal, this.lifetime.signal])
     signal.throwIfAborted()
-    if (this.pending >= this.config.maxPending) return Promise.reject(new Error('Speech transcription queue is full'))
+    if (this.pending >= this.config.maxPending) return Promise.reject(new SpeechError('queue-full', 'Speech transcription queue is full', 429))
     this.pending++
-    const job = this.tail.then(async () => await this.execute(input, signal))
-    this.tail = job.then(() => undefined, () => undefined).finally(() => { this.pending-- })
+    const job = this.tail.then(async () => await this.execute(input, signal)).finally(() => { this.pending-- })
+    this.tail = job.then(() => undefined, () => undefined)
     return job
   }
 
@@ -169,23 +205,40 @@ export class TinyAsrProvider {
     signal.throwIfAborted()
     const files = await this.plainFiles()
     signal.throwIfAborted()
-    const wav = join(tmpdir(), `dsh-tinyasr-${randomBytes(8).toString('hex')}.wav`)
-    await writeFile(wav, Buffer.from(input.audio))
+    let wav
     try {
-      const strategy = (await this.settings.get()).strategy ?? this.config.strategy
-      const heard = await this.recognize(files, input, wav, signal, strategy)
+      const settings = await this.settings.get().catch(() => ({}))
+      const strategy = settings.strategy === 'ru-first' || settings.strategy === 'auto' ? settings.strategy : this.config.strategy
+      const deadline = new AbortController()
+      const timer = setTimeout(() => deadline.abort(new SpeechError('timeout', 'Speech recognition timed out', 504)), this.config.timeoutMs)
+      const decodeSignal = AbortSignal.any([signal, deadline.signal])
+      let heard
+      try {
+        const getWav = async () => {
+          if (wav === undefined) {
+            wav = join(tmpdir(), `dsh-tinyasr-${randomBytes(8).toString('hex')}.wav`)
+            await writeFile(wav, input.audio, { signal: decodeSignal, mode: 0o600, flag: 'wx' })
+          }
+          return wav
+        }
+        heard = await this.recognize(files, input, getWav, decodeSignal, strategy)
+        decodeSignal.throwIfAborted()
+      } finally {
+        clearTimeout(timer)
+      }
       const asrMs = Date.now() - startedAt
-      const glossary = await this.glossary.current()
+      const glossary = await this.glossary.current().catch(() => ({}))
       const raw = applyFixes(heard.text, { ...glossary, ...this.config.fixes })
       let polished
       try {
         polished = await this.polish(raw, heard.language, signal)
       } catch (error) {
         // Dictation must always return text: a cleanup failure never sinks the take.
-        if (signal.aborted) throw error
-        this.logger?.warn?.('tinyasr: cleanup failed, keeping the recognized text', error)
+        signal.throwIfAborted()
+        this.logger?.warn?.('tinyasr: cleanup failed, keeping the recognized text')
         polished = { text: raw, ms: 0, status: 'failed' }
       }
+      signal.throwIfAborted()
       await this.record({
         audioSeconds: heard.audioSeconds,
         language: input.language,
@@ -209,11 +262,11 @@ export class TinyAsrProvider {
       await this.record({
         language: input.language,
         asrMs: Date.now() - startedAt,
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof SpeechError ? error.code : signal.aborted ? 'cancelled' : 'transcription-failed',
       })
       throw error
     } finally {
-      await unlink(wav).catch(() => {})
+      if (wav !== undefined) await unlink(wav).catch(() => {})
     }
   }
 
@@ -246,32 +299,32 @@ export class TinyAsrProvider {
    * when the Russian transcript is empty or far too sparse for the audio — the multilingual
    * `auto` pass used to switch whole Russian recordings to English.
    */
-  async recognize(files, input, wav, signal, strategy = this.config.strategy) {
-    const perProcess = async (langs) => await this.run(files, wav, langs, signal)
+  async recognize(files, input, getWav, signal, strategy = this.config.strategy) {
+    const perProcess = async (langs) => await this.run(files, await getWav(), langs, signal)
     if (this.worker === undefined) return await this.decode(perProcess, input, strategy)
+    const samples = pcmSamples(input.audio)
+    let heard
     try {
-      const heard = await this.decode(async (langs) => await this.runResident(files, input.audio, langs, signal), input, strategy)
-      // The resident worker occasionally trims a whole take (streaming VAD, first call after a
-      // restart). A non-empty per-process pass is the safety net: the take is never lost.
-      if (typeof heard.text === 'string' && heard.text.trim() !== '') return heard
-      if (heard.audioSeconds >= 0.6 && !signal.aborted) {
-        const second = await this.decode(perProcess, input, strategy)
-        if (second.text.trim() !== '') return second
-      }
-      return heard
+      heard = await this.decode(async (langs) => await this.runResident(files, samples, langs, signal), input, strategy)
     } catch (error) {
-      if (signal.aborted) throw error
+      signal.throwIfAborted()
       this.logger?.warn?.('tinyasr: resident worker unavailable, using a process per recording', error)
       this.worker.stop()
-      this.worker = undefined
       return await this.decode(perProcess, input, strategy)
     }
+    // A non-empty per-process pass is a safety net for a take trimmed by resident VAD.
+    if (heard.text.trim() === '' && heard.audioSeconds >= 0.6) {
+      signal.throwIfAborted()
+      const second = await this.decode(perProcess, input, strategy)
+      if (second.text.trim() !== '') return second
+    }
+    return heard
   }
 
   /** Apply the configured language strategy over one decode function. */
   async decode(runOnce, input, strategy = this.config.strategy) {
-    if (input.language === 'auto-uk') return await runOnce(this.languagesFor('auto-uk'))
-    if (input.language !== 'auto') return await runOnce(this.languagesFor(input.language))
+    const language = effectiveLanguage(input.language)
+    if (language !== 'auto') return await runOnce(this.languagesFor(language))
     if (strategy !== 'ru-first') return await runOnce(this.languagesFor('auto'))
     const primary = await runOnce(this.config.primaryLanguage)
     if (!this.sparse(primary)) return primary
@@ -289,9 +342,7 @@ export class TinyAsrProvider {
   }
 
   /** One recording through the resident worker, which keeps the models loaded. */
-  async runResident(files, audio, langs, signal) {
-    const samples = pcmSamples(audio)
-    if (samples.length === 0) throw new Error('recording has no samples')
+  async runResident(files, samples, langs, signal) {
     const started = Date.now()
     const { text, ms } = await this.worker.transcribe(files, samples, langs, signal)
     return {
@@ -320,19 +371,22 @@ export class TinyAsrProvider {
    * @param language - language that produced it.
    * @returns corrected text; the raw text when anything fails.
    */
-  async finalize(text, language) {
+  async finalize(text, language, signal = this.lifetime.signal) {
+    let raw = text
     try {
       const glossary = await this.glossary.current()
-      const raw = applyFixes(text, { ...glossary, ...this.config.fixes })
-      const polished = await this.polish(raw, language, new AbortController().signal)
+      raw = applyFixes(text, { ...glossary, ...this.config.fixes })
+      const polished = await this.polish(raw, language, signal)
       return polished.text
     } catch {
-      return text
+      signal.throwIfAborted()
+      return raw
     }
   }
 
   /** Stop the resident worker, if any. */
   dispose() {
+    this.lifetime.abort(new SpeechError('provider-unavailable', 'Recognition provider was unloaded', 503))
     this.worker?.stop()
   }
 
@@ -355,12 +409,12 @@ export class TinyAsrProvider {
 
   /** Map a UI language hint to the CLI list; `auto` never silently includes Ukrainian. */
   languagesFor(language) {
-    if (language === 'auto') return this.config.autoLanguages.join(',')
-    return language
+    return modelLanguages(language, this.config)
   }
 
   async run(files, wav, language, signal) {
-    const { binary, threads, beam, timeoutMs } = this.config
+    signal.throwIfAborted()
+    const { binary, threads, beam } = this.config
     const argv = [binary, '--model', files.model, '--vad', files.vad, '--wav', wav,
       '--lang', language, '--threads', String(threads), '--beam', String(beam)]
     if (files.para !== undefined) argv.push('--para', files.para)
@@ -377,9 +431,8 @@ export class TinyAsrProvider {
     child.stderr.on('data', (chunk) => {
       if (Buffer.byteLength(stderr) < MAX_STDERR_BYTES) stderr += chunk
     })
-    const abort = () => { child.kill('SIGTERM') }
+    const abort = () => { child.kill('SIGKILL') }
     signal.addEventListener('abort', abort, { once: true })
-    const timer = setTimeout(() => { child.kill('SIGKILL') }, timeoutMs)
     try {
       const code = await new Promise((resolve, reject) => {
         child.on('error', reject)
@@ -402,7 +455,6 @@ export class TinyAsrProvider {
         inferenceSeconds: Number(result.inferenceSeconds) || 0,
       }
     } finally {
-      clearTimeout(timer)
       signal.removeEventListener('abort', abort)
     }
   }
@@ -412,39 +464,45 @@ export class TinyAsrProvider {
    * @returns final text, elapsed milliseconds, and what happened.
    */
   async polish(text, language, signal) {
+    signal.throwIfAborted()
     if (!this.config.polish || text.trim() === '') return { text, ms: 0, status: 'off' }
-    if ((await this.settings.get()).polish === false) return { text, ms: 0, status: 'off' }
+    const settings = await this.settings.get()
+    if (settings.polish === false) return { text, ms: 0, status: 'off' }
     const llm = this.ctx.get('llm')
     if (llm === undefined) return { text, ms: 0, status: 'unavailable' }
-    const settings = await this.settings.get()
     const model = this.model(settings)
-    if (model === undefined) return { text, ms: 0, status: 'unavailable' }
-    const controller = new AbortController()
-    const forward = () => { controller.abort(signal.reason) }
-    signal.addEventListener('abort', forward, { once: true })
-    const timer = setTimeout(() => { controller.abort(new Error('speech cleanup timed out')) }, polishDeadline(this.config.polishTimeoutMs, text.length))
-    timer.unref?.()
+    const deadline = new AbortController()
+    const cleanupSignal = AbortSignal.any([signal, deadline.signal])
+    const timer = setTimeout(() => deadline.abort(new Error('speech cleanup timed out')), polishDeadline(this.config.polishTimeoutMs, text.length))
     const startedAt = Date.now()
-    const terms = [...new Set([...Object.values(await this.glossary.current()), ...this.config.terms])]
-    const user = terms.length === 0 ? text : `Термины: ${terms.join(', ')}.\n\nТекст:\n${text}`
-    const ask = async (system) => {
-      let reply = ''
-      for await (const chunk of llm.stream({
-        provider: model.provider, model: model.model, system,
-        messages: [{ role: 'user', content: [{ type: 'text', text: user }] }],
-        temperature: 0, maxTokens: this.config.polishMaxTokens, signal: controller.signal,
-      })) {
-        if (chunk.type === 'text-delta') reply += chunk.text
-        else if (chunk.type === 'finish' && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) {
-          throw new Error(`speech cleanup failed: ${chunk.reason.failure?.message ?? chunk.reason.kind}`)
-        }
-      }
-      return reply
-    }
     try {
+      const glossary = await untilAbort(cleanupSignal, () => this.glossary.current())
+      const terms = [...new Set([...Object.values(glossary), ...this.config.terms])]
+      const user = terms.length === 0 ? text : `Термины: ${terms.join(', ')}.\n\nТекст:\n${text}`
+      const ask = system => untilAbort(cleanupSignal, async () => {
+        cleanupSignal.throwIfAborted()
+        let reply = ''
+        let finished = false
+        for await (const chunk of llm.stream({
+          provider: model.provider, model: model.model, system,
+          messages: [{ role: 'user', content: [{ type: 'text', text: user }] }],
+          temperature: 0, maxTokens: this.config.polishMaxTokens, signal: cleanupSignal,
+        })) {
+          cleanupSignal.throwIfAborted()
+          if (chunk.type === 'text-delta') {
+            reply += chunk.text
+            if (reply.length > text.length * 2 + 200) throw new Error('speech cleanup reply was too long')
+          } else if (chunk.type === 'finish') {
+            if (chunk.reason.kind !== 'stop') throw new Error(`speech cleanup ended: ${chunk.reason.kind}`)
+            finished = true
+          }
+        }
+        if (!finished) throw new Error('speech cleanup ended without a final reply')
+        return reply
+      })
       let reply = await ask(POLISH_SYSTEM)
       let accepted = acceptable(text, reply)
-      if (accepted === undefined && !controller.signal.aborted) {
+      if (accepted === undefined && !cleanupSignal.aborted) {
         // A rejected reply usually means the model explained itself; one stricter retry.
         reply = await ask(`${POLISH_SYSTEM} Не комментируй и не объясняй; верни ровно одну строку с исправленным текстом.`)
         accepted = acceptable(text, reply)
@@ -456,27 +514,17 @@ export class TinyAsrProvider {
       }
       return { text: accepted, ms: Date.now() - startedAt, status: 'on' }
     } catch (error) {
-      if (signal.aborted) throw signal.reason instanceof Error ? signal.reason : error
-      this.logger?.warn?.('tinyasr: cleanup unavailable, keeping the recognized text', error)
+      signal.throwIfAborted()
+      this.logger?.warn?.('tinyasr: cleanup unavailable, keeping the recognized text')
       return { text, ms: Date.now() - startedAt, status: 'failed' }
     } finally {
       clearTimeout(timer)
-      signal.removeEventListener('abort', forward)
     }
   }
 
-  /** Provider/model pair for the cleanup pass: explicit config, else the session default. */
+  /** Provider/model pair for cleanup, independent of the agent conversation model. */
   model(settings = {}) {
-    const polishProvider = typeof settings.polishProvider === 'string' && settings.polishProvider !== '' ? settings.polishProvider : this.config.polishProvider
-    const polishModel = typeof settings.polishModel === 'string' && settings.polishModel !== '' ? settings.polishModel : this.config.polishModel
-    if (polishProvider !== 'auto' && polishModel !== 'auto') return { provider: polishProvider, model: polishModel }
-    try {
-      const current = this.ctx.get('agentDefaultModel')?.currentSelection?.()
-      if (typeof current?.provider === 'string' && typeof current?.model === 'string' && current.provider !== '' && current.model !== '') {
-        return { provider: current.provider, model: current.model }
-      }
-    } catch {}
-    return undefined
+    return polishModel(this.config, settings)
   }
 }
 
@@ -488,8 +536,8 @@ export class TinyAsrProvider {
 export function apply(ctx, config) {
   const autoLanguages = Array.isArray(config?.autoLanguages) && config.autoLanguages.length > 0
     ? config.autoLanguages : ['ru', 'en']
-  for (const code of autoLanguages) {
-    if (!LANGUAGES.includes(code) || code === 'auto') throw new Error('dsh-tinyasr: autoLanguages may only name ru, en or uk')
+  for (const code of [...autoLanguages, config?.primaryLanguage ?? 'ru', config?.fallbackLanguage ?? 'en']) {
+    if (!DECODE_LANGUAGES.includes(code)) throw new Error('dsh-tinyasr: native languages may only be ru, en or uk')
   }
   const dataDir = expandPath(config?.dataDir ?? join(dirname(String(config?.cacheDir ?? config?.model ?? '')), 'data'))
   const resolved = {
@@ -515,8 +563,8 @@ export function apply(ctx, config) {
     glossaryPath: expandPath(config?.glossaryPath ?? join(dataDir, 'glossary.json')),
     settingsPath: expandPath(config?.settingsPath ?? join(dataDir, 'settings.json')),
     polish: config?.polish !== false,
-    polishProvider: config?.polishProvider ?? 'auto',
-    polishModel: config?.polishModel ?? 'auto',
+    polishProvider: config?.polishProvider,
+    polishModel: config?.polishModel,
     polishTimeoutMs: Number(config?.polishTimeoutMs ?? 6000),
     polishMaxTokens: Number(config?.polishMaxTokens ?? 1200),
     terms: Array.isArray(config?.terms) ? config.terms.filter(term => typeof term === 'string' && term.trim() !== '') : [],
@@ -529,25 +577,26 @@ export function apply(ctx, config) {
   const settings = new SettingsStore(resolved.settingsPath)
   const glossary = new Glossary(resolved.glossaryPath)
   // Keep small state files recoverable across plugin updates and profile resets.
-  const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
   void backupState([
     resolved.settingsPath,
     resolved.glossaryPath,
-    join(dshHome, 'storages', 'mobile-plugin', 'voice-settings.json'),
   ], join(resolved.dataDir, 'backups')).then((files) => {
     if (files.length > 0) ctx.logger?.info?.('tinyasr: state backed up', files.length)
   }).catch(() => {})
   const provider = new TinyAsrProvider(ctx, resolved, ctx.logger, { settings, glossary })
-  // Let the mobile plugin's `host` voice provider reach this recognizer.
-  const speech = typeof ctx.get === 'function' ? ctx.get('speechToText') : ctx.speechToText
-  ctx.effect(() => installMobileVoiceBridge(speech))
-  provider.mobileBridge = speech?.__tinyasrBridge === true
+  // Modern DSH/mobile builds use the registry contract directly. Keep the
+  // legacy global shim opt-in for profiles that still use the older carrier.
+  if (config?.legacyMobileBridge === true) {
+    const speech = typeof ctx.get === 'function' ? ctx.get('speechToText') : ctx.speechToText
+    ctx.effect(() => installMobileVoiceBridge(speech))
+    provider.mobileBridge = speech?.__tinyasrBridge === true
+  }
   ctx.effect(() => {
     const unregister = ctx.speechToText.register({
       info: provider.info,
       transcribe: async (input, signal) => await provider.transcribe(input, signal),
     })
-    return async () => { await unregister(); provider.dispose() }
+    return async () => { provider.dispose(); await unregister() }
   })
   const routes = () => {
     const offSettings = registerRoutes(ctx, { config: resolved, settings, glossary, provider, logger: ctx.logger })

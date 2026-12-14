@@ -26,9 +26,16 @@ jobs:
           ref: ${{ github.event.release.tag_name || inputs.ref || 'main' }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           registry-url: https://registry.npmjs.org
       - run: npm test
+      - name: Build one archive for npm and GitHub
+        run: |
+          set -euo pipefail
+          archive=$(node scripts/pack-release.mjs "$RUNNER_TEMP")
+          tar -xzOf "$archive" package/cordis.patch.yml > "$RUNNER_TEMP/tinyasr-patch.yml"
+          cmp cordis.patch.example.yml "$RUNNER_TEMP/tinyasr-patch.yml"
+          cp "$archive" "$RUNNER_TEMP/dsh-tinyasr.tgz"
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -39,9 +46,7 @@ jobs:
             echo "dsh-tinyasr@$version is already on npm"
             exit 0
           fi
-          npm publish --access public
-          version=$(node -p "require('./package.json').version")
-          sleep 10
+          npm publish "$RUNNER_TEMP/dsh-tinyasr.tgz" --access public
           live=$(npm view dsh-tinyasr dist-tags.latest 2>/dev/null || true)
           if [ "$live" != "$version" ]; then
             echo "::warning::dsh-tinyasr@$version is staged and waits for a maintainer approval with 2FA at https://www.npmjs.com/package/dsh-tinyasr"
@@ -51,9 +56,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.ref }}
         run: |
-          npm pack
           if [ -n "$TAG" ] && gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" ./*.tgz --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/dsh-tinyasr.tgz" --clobber
           else
             echo "no release for ${TAG:-this ref}; skipping the upload"
           fi

@@ -8,17 +8,19 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [24, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       - name: Portable test suite
         run: npm test
       - name: Package contents must stay path-free
         run: |
-          npm pack --dry-run >/dev/null
-          if npm pack 2>/dev/null >/dev/null; then
-            tar -xzOf ./*.tgz package/cordis.patch.yml | grep -q '/Users/' && { echo 'personal paths leaked into the tarball'; exit 1; }
-            rm -f ./*.tgz
-          fi
+          npm run pack:release -- "$RUNNER_TEMP"
+          version=$(node -p "require('./package.json').version")
+          tar -xzOf "$RUNNER_TEMP/dsh-tinyasr-$version.tgz" package/cordis.patch.yml > "$RUNNER_TEMP/tinyasr-patch.yml"
+          cmp cordis.patch.example.yml "$RUNNER_TEMP/tinyasr-patch.yml"

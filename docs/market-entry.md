@@ -14,7 +14,7 @@ url: https://github.com/DrMaks22/dsh-tinyasr
 name: DrMaks22/dsh-tinyasr
 category: voice
 description:
-  en: Offline Russian, English and Ukrainian dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with optional DeepSeek text cleanup.
+  en: Offline Russian and English dictation for DeepSeek Harness through the local tinyasr recognizer, with optional model cleanup. Other CIS languages can be added later.
 icon: https://raw.githubusercontent.com/DrMaks22/dsh-tinyasr/main/icon.png
 ```
 
@@ -38,7 +38,7 @@ icon: https://raw.githubusercontent.com/DrMaks22/dsh-tinyasr/main/icon.png
 Генератор соберёт из YAML такую строку (проверять её вручную не нужно, она генерируется):
 
 ```markdown
-- [DrMaks22/dsh-tinyasr](https://github.com/DrMaks22/dsh-tinyasr) - Offline Russian, English and Ukrainian dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with optional DeepSeek text cleanup.
+- [dsh-tinyasr — Dr LMA](https://github.com/DrMaks22/dsh-tinyasr) - Offline Russian and English dictation for DeepSeek Harness through the local tinyasr recognizer, with optional model cleanup.
 ```
 
 Страница плагина на сайте каталога появится как
@@ -65,8 +65,8 @@ sizes) plus an optional local accuracy corpus for WER measurements.
 
 ## 4. Почему стоит поставить (3 пункта)
 
-- **Приватность по умолчанию.** Распознавание идёт локально, аудио не покидает машину; текст
-  уходит модели только если вы включили правку, а телеметрия не содержит расшифровок.
+- **Локальное распознавание.** Аудио не отправляется модели правки. Пока правка включена, выбранный
+  провайдер получает текст и термины глоссария. Телеметрия не содержит расшифровок.
 - **Русский в приоритете.** Стратегия `ru-first` не даёт многоязычному проходу утащить русскую
   запись в английский: на тестовом корпусе из 20 фраз (ru/en) WER 1,7 %, распознавание
   ~100–900 мс, правка ~1–3 с.

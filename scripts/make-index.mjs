@@ -17,20 +17,21 @@ const commit = process.env.GITHUB_SHA
 
 const index = {
   format: 1,
-  title: { en: 'DrMaks22 DSH plugins', ru: 'Плагины DrMaks22 для DSH' },
+  title: { en: 'Dr LMA DSH plugins', ru: 'Плагины Dr LMA для DSH' },
   plugins: [
     {
       name: manifest.name,
       title: 'tinyasr dictation (ru/en)',
       description: 'Offline Russian and English dictation for the DeepSeek Harness composer, powered by the local tinyasr recognizer with an optional model cleanup pass. Other CIS languages can be added later.',
       icon: 'icon.png',
-      author: 'DrMaks22',
+      author: manifest.author,
       homepage: `${repository}#readme`,
       repository: { url: repository },
       versions: [
         {
           version: manifest.version,
           publishTimestamp: Math.floor(Date.now() / 1000),
+          engines: { dsh: manifest.engines.dsh },
           source: { type: 'git', url: repository, commit },
         },
       ],

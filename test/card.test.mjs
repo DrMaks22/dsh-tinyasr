@@ -75,7 +75,7 @@ function createRuntime() {
   }
 }
 
-test('settings card renders without a request loop', async () => {
+test('settings card renders before the model catalog and unrelated changes do not reload it', async () => {
   let loaded
   const previousWindow = globalThis.window
   const previousFetch = globalThis.fetch
@@ -87,12 +87,16 @@ test('settings card renders without a request loop', async () => {
   const state = {
     selection: { providerId: 'tinyasr-local', language: 'auto' },
     providers: [{ id: 'tinyasr-local', name: 'tinyasr', languages: ['auto', 'auto-uk', 'ru', 'en', 'uk'] }],
-    settings: {}, glossary: {}, readiness: { binary: true, serve: true, model: true, vad: true },
+    settings: { polishProvider: 'legacy-provider' }, polishDefault: { provider: 'deepseek-account', model: 'deepseek-flash' },
+    glossary: {}, readiness: { binary: true, serve: true, model: true, vad: true },
     client: undefined, resident: true, autoLanguages: ['ru', 'en'], strategy: 'ru-first',
   }
-  globalThis.fetch = async (url) => {
-    requests.push(String(url))
-    return { ok: true, status: 200, json: async () => structuredClone(state) }
+  let resolveModels
+  const models = new Promise(resolve => { resolveModels = resolve })
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url: String(url), body: options?.body })
+    const payload = url === '/api/tinyasr/models' ? await models : state
+    return { ok: true, status: 200, json: async () => structuredClone(payload) }
   }
   const runtime = createRuntime()
   try {
@@ -117,19 +121,27 @@ test('settings card renders without a request loop', async () => {
       tree = runtime.render(card.component, { t: key => key, config: {} })
     }
     assert.ok(runtime.renders < 25, `card settled in ${runtime.renders} renders`)
+    assert.equal(tree.props['data-tinyasr-settings'], '', 'ready settings do not wait for the model response')
     const rendered = []
+    const nodes = []
     const collect = (node) => {
       if (Array.isArray(node)) return node.forEach(collect)
       if (node === null || node === undefined || typeof node !== 'object') return
+      nodes.push(node)
       if (typeof node.props?.className === 'string') rendered.push(node.props.className)
       ;(node.children ?? []).forEach(collect)
     }
     collect(tree)
     assert.ok(rendered.some(name => name.includes('tasr-model')), 'cleanup model picker is rendered')
-    const stateRequests = requests.filter(url => url.includes('/api/tinyasr/state'))
-    assert.ok(stateRequests.length <= 3, `state was fetched ${stateRequests.length} times`)
+    assert.equal(nodes.find(node => node.props?.id === 'tasr-model').props.value, 'deepseek-account||deepseek-flash', 'a stored half-pair never overrides the configured default')
+    nodes.find(node => node.props?.id === 'tasr-language').props.onChange({ target: { value: 'uk' } })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    assert.equal(requests.filter(request => request.url === '/api/tinyasr/models').length, 1)
+    assert.equal(requests.filter(request => request.url === '/api/tinyasr/state').length, 2)
+    resolveModels({ models: [] })
     assert.equal(tree.type, 'section', 'card root is a section')
   } finally {
+    resolveModels({ models: [] })
     globalThis.window = previousWindow
     globalThis.fetch = previousFetch
   }

@@ -40,7 +40,10 @@ test('client half stays inside its declared services and degrades without locale
     if (name === 'react') return fakeReact
     throw new Error(`unexpected import ${name}`)
   }) } } }
-  globalThis.fetch = async (url) => { beacons.push(String(url)); return { ok: true, status: 204, json: async () => ({}) } }
+  globalThis.fetch = async (url, options) => {
+    beacons.push({ url, ...options })
+    return { ok: true, status: 204, json: async () => ({}) }
+  }
   try {
     await import('../client.js')
     assert.equal(typeof loaded.apply, 'function')
@@ -49,14 +52,15 @@ test('client half stays inside its declared services and degrades without locale
     const full = guardedContext(['slots', 'locale'])
     full.slots.register = options => { registrations.push(options.name); return () => {} }
     loaded.apply(full)
-    assert.deepEqual(registrations, ['plugins.bundle.config'])
-    assert.ok(beacons.some(url => url.includes('phase=applied')), 'apply reported success')
+    assert.deepEqual(registrations, ['plugins.bundle.config', 'conversation.input.overlay'])
+    assert.ok(beacons.some(beacon => beacon.url === '/api/tinyasr/client-hello' && beacon.method === 'POST'
+      && beacon.body === '{"phase":"applied"}'), 'apply reported only its lifecycle phase')
 
     const narrowRegistrations = []
     const narrow = guardedContext(['slots'])
     narrow.slots.register = options => { narrowRegistrations.push(options.name); return () => {} }
     loaded.apply(narrow)
-    assert.deepEqual(narrowRegistrations, ['plugins.bundle.config'], 'degrades when locale is undeclared')
+    assert.deepEqual(narrowRegistrations, ['plugins.bundle.config', 'conversation.input.overlay'], 'degrades when locale is undeclared')
   } finally {
     globalThis.window = previousWindow
     globalThis.fetch = previousFetch

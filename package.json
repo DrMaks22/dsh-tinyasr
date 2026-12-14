@@ -1,11 +1,14 @@
 {
   "name": "dsh-tinyasr",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "type": "module",
   "main": "./index.js",
   "description": "Offline Russian and English dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with an optional model cleanup pass.",
   "license": "GPL-3.0-or-later",
-  "author": "DrMaks22",
+  "author": "Dr LMA",
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DrMaks22/dsh-tinyasr.git"
@@ -33,6 +36,7 @@
     "index.js",
     "client.js",
     "lib",
+    "native/*.rs",
     "cordis.patch.yml",
     "cordis.patch.example.yml",
     "locale/*.json",
@@ -64,6 +68,6 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "prepack": "node scripts/prepack.mjs",
-    "postpack": "node scripts/postpack.mjs"
+    "pack:release": "node scripts/pack-release.mjs"
   }
 }
