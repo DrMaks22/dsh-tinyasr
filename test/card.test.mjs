@@ -75,7 +75,7 @@ function createRuntime() {
   }
 }
 
-test('settings card renders before the model catalog and unrelated changes do not reload it', async () => {
+test('voice settings render before the model catalog, preserving options and saved settings', async () => {
   let loaded
   const previousWindow = globalThis.window
   const previousFetch = globalThis.fetch
@@ -109,8 +109,8 @@ test('settings card renders before the model catalog and unrelated changes do no
       },
       locale: { register: () => () => {} },
     })
-    const card = registered.find(entry => entry.options.name === 'plugins.bundle.config')
-    assert.ok(card, 'card slot is registered')
+    const card = registered.find(entry => entry.options.name === 'settings.section')
+    assert.ok(card, 'settings section is registered')
 
     // Drive the hook runtime until it settles, but never allow endless renders.
     let tree = runtime.render(card.component, { t: key => key, config: {} })
@@ -122,22 +122,34 @@ test('settings card renders before the model catalog and unrelated changes do no
     }
     assert.ok(runtime.renders < 25, `card settled in ${runtime.renders} renders`)
     assert.equal(tree.props['data-tinyasr-settings'], '', 'ready settings do not wait for the model response')
-    const rendered = []
     const nodes = []
     const collect = (node) => {
       if (Array.isArray(node)) return node.forEach(collect)
       if (node === null || node === undefined || typeof node !== 'object') return
       nodes.push(node)
-      if (typeof node.props?.className === 'string') rendered.push(node.props.className)
       ;(node.children ?? []).forEach(collect)
     }
     collect(tree)
-    assert.ok(rendered.some(name => name.includes('tasr-model')), 'cleanup model picker is rendered')
+    assert.ok(nodes.some(node => node.type === 'h2' && node.children.includes('Голосовой ввод')), 'settings page has a title')
+    const diagnostics = nodes.find(node => node.type === 'button' && node.children.includes('Диагностика'))
+    const glossary = nodes.find(node => node.type === 'button' && node.children.includes('Глоссарий терминов'))
+    assert.equal(diagnostics.props['aria-expanded'], false)
+    assert.equal(glossary.props['aria-expanded'], false)
+    assert.ok(!nodes.some(node => node.type === 'form' || node.children?.includes('Проверить движок')), 'collapsed controls are not mounted in the native modal focus trap')
+    diagnostics.props.onClick()
+    glossary.props.onClick()
+    nodes.length = 0
+    collect(runtime.render(card.component, { t: key => key }))
+    assert.ok(nodes.some(node => node.type === 'button' && node.children.includes('Проверить движок')))
+    assert.ok(nodes.some(node => node.type === 'form'))
+    const language = nodes.find(node => node.props?.id === 'tasr-language')
+    assert.deepEqual(language.children.map(option => option.props.value), ['auto', 'auto-uk', 'ru', 'en', 'uk'])
     assert.equal(nodes.find(node => node.props?.id === 'tasr-model').props.value, 'deepseek-account||deepseek-flash', 'a stored half-pair never overrides the configured default')
-    nodes.find(node => node.props?.id === 'tasr-language').props.onChange({ target: { value: 'uk' } })
+    language.props.onChange({ target: { value: 'uk' } })
     await new Promise(resolve => setTimeout(resolve, 0))
     assert.equal(requests.filter(request => request.url === '/api/tinyasr/models').length, 1)
     assert.equal(requests.filter(request => request.url === '/api/tinyasr/state').length, 2)
+    assert.deepEqual(requests.filter(request => request.url === '/api/tinyasr/settings').map(request => JSON.parse(request.body)), [{ language: 'uk' }])
     resolveModels({ models: [] })
     assert.equal(tree.type, 'section', 'card root is a section')
   } finally {

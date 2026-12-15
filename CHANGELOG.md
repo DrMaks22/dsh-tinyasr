@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. The public package starts at 1.2.0.
 
+## 1.13.0 — 15 December 2026
+
+- Find language, text cleanup, and the term glossary under **Settings → Voice input**.
+  The plugin detail page points to Settings instead of rendering a second form.
+- The glossary and engine diagnostics expand in place. Recognition, existing preferences,
+  and the stock microphone/recording workflow are unchanged.
+- The TinyASR description and Discover index no longer reference an unrelated collection.
+
 ## 1.12.0 — 15 December 2026
 
 - On DSH 0.3.0-rc.2, recover interrupted dictation into the original session's draft without

@@ -1,11 +1,11 @@
 {
   "name": "dsh-tinyasr",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "type": "module",
   "main": "./index.js",
   "description": "Offline Russian and English dictation for the DeepSeek Harness Web GUI through the local tinyasr recognizer, with an optional model cleanup pass.",
   "license": "GPL-3.0-or-later",
-  "author": "Dr LMA",
+  "author": "DrMaks22",
   "engines": {
     "dsh": "^0.3.0-rc.2"
   },
@@ -57,6 +57,7 @@
       "inject": [
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings-general",
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }

@@ -20,12 +20,11 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
 | CI | `test` (зелёный), `publish` (ждёт секрет `NPM_TOKEN`), `pages` (индекс плагина) |
 | DSH-индекс | <https://drmaks22.github.io/dsh-tinyasr/index.json> — проверен родным валидатором DSH |
 | Каталог | PR <https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21320> принят, категория `voice` |
-| Витрина | <https://github.com/DrMaks22/dsh-plugins> · <https://drmaks22.github.io/dsh-plugins/> |
 | npm | опубликован `dsh-tinyasr@1.6.0` (первый релиз проходит через staged publishing и подтверждается 2FA) |
 | Версия | `package.json` и верхняя запись `CHANGELOG.md` — `1.3.0`, тег `v1.3.0` |
 
-Разделы 2–5 ниже описывают уже выполненный сценарий: держите их как справку для повторной
-публикации (новый релиз, восстановление после сбоя) и для проверки того, что всё сделано верно.
+Разделы 2–5 описывают сценарий первой публикации. Номера версий в его командах (`1.3.0`, `v1.3.0`)
+исторические: перед повторной публикацией сверяйте версию манифеста, журнала изменений и тега.
 
 ## 1. Перед публикацией: убрать абсолютные пути и локальные данные
 
@@ -82,12 +81,9 @@ grep -n "/Users/" cordis.patch.yml package.json README.md NOTICE.md locale/*.jso
 
 **Важное ограничение текущего кода.** `index.js` при старте бросает ошибку, если `binary`,
 `model` или `vad` не абсолютные. Заглушка `/ABSOLUTE/PATH/TO/…` формально абсолютная, поэтому
-Host загрузится, карточка покажет «Нужны файлы», а распознавание будет возвращать ошибку, пока
-пользователь не пропишет пути. Это безопасный, но не идеальный первый опыт. Правильное решение —
-изменение в `index.js`: не падать при отсутствии путей, а показывать в карточке состояние «не
-настроено» и позволять задать пути через настройки (`dataDir/settings.json`). Согласуйте это
-изменение до публикации; в README уже описан способ настройки через
-`$DSH_HOME/profiles/<profile>/cordis.patch.yml`.
+Host загрузится, а в **Настройки → Голосовой ввод** будет виден статус «Нужны файлы». Пути к
+движку и моделям задаются в `$DSH_HOME/profiles/<profile>/cordis.patch.yml`, как описано в README;
+раздел голосового ввода позволяет проверить эти файлы, но не меняет пути.
 
 ### 1.3. Не публиковать данные пользователя
 
@@ -180,9 +176,11 @@ dsh plugin --profile <profile> add ./dsh-tinyasr         # локальный ch
 
 В DSH Desktop ставьте через **Plugins → Add plugin** или `plugin_manager` `install_bundle`.
 Осторожно: у Desktop профиль называется `desktop`, а `dsh plugin --profile web add …` поставит
-пакет в `profiles/web` и в Desktop он не появится (это прямо описано в README dshmarket). Новый
-бандл может активироваться через HMR, но замену уже установленного пакета Host подхватывает
-только после перезапуска; после установки проверьте карточку и кнопку **Проверить движок**.
+пакет в `profiles/web` и в Desktop он не появится (это прямо описано в README dshmarket).
+При включённом HMR изменение уже связанного с профилем checkout подхватывается при следующей
+перекомпозиции профиля, а повторная установка того же пакета сама по себе его не перезагружает.
+После активации откройте **Настройки → Голосовой ввод** (**Settings → Voice input**) и нажмите
+**Проверить движок**.
 
 ## 4. Публикация в npm
 
@@ -262,7 +260,7 @@ dsh plugin --profile <test-profile> add dsh-tinyasr
 каталог awesome-dsh-plugin не сможет связать запись с npm-пакетом. Для публичного релиза
 `private` просто удаляют (что и сделано).
 
-### 4.6. `engines.dsh` — по желанию
+### 4.6. Совместимость с DSH
 
 Установленная документация DSH (`$DSH_INSTALL_DIR/docs/user/develop/basic/publish.md`, раздел
 «The bundle manifest») рекомендует объявлять поддерживаемые версии Host:
@@ -270,17 +268,11 @@ dsh plugin --profile <test-profile> add dsh-tinyasr
 > Declare the DSH releases the bundle supports with an `engines.dsh` SemVer range … without
 > `engines.dsh`, they check its `@deepseek-ai/dsh*` peer dependency ranges instead.
 
-Это не жёсткое требование: без `engines.dsh` и без peer-зависимостей на `@deepseek-ai/*` проверка
-совместимости просто не выполняется. Плагин проверен на DSH `0.2.2-rc.5`; минимальную
-поддерживаемую версию нужно подтвердить на чистой установке. Когда она известна, добавьте:
-
-```json
-"engines": { "dsh": ">=0.2.2-0" }
-```
-
-Значение выше — пример формы, а не подтверждённый диапазон; не публикуйте его, пока не проверили
-на чистом профиле. Если добавите, тот же диапазон продублируйте в записи каталога (поле
-`versions[].engines.dsh` в индексе).
+В манифесте указан диапазон `^0.3.0-rc.2`. Он допускает `0.3.0-rc.2`, последующие предварительные
+версии `0.3.0` и стабильные выпуски `0.3.x`, но не предварительные выпуски с другой базовой
+версией, например `0.3.1-rc.1`. Проверенная версия DSH — `0.3.0-rc.2`; принятие диапазоном не
+означает, что все остальные выпуски проверены. Генератор индекса берёт `versions[].engines.dsh`
+из манифеста.
 
 ## 5. Маркетплейс DSH: awesome-dsh-plugin → dshmarket
 
@@ -411,17 +403,10 @@ GitHub, в репозитории есть `dsh.bundle`, репозиторий 
 
 ### Рекомендуемая раскладка GitHub
 
-- Отдельный аккаунт/организация под плагины (например, `DrMaks22` сейчас; при росте — организация
-  `dsh-plugins`), чтобы личные репозитории не смешивались с продуктовыми.
-- Один репозиторий — один плагин, имя `dsh-<name>`; либо monorepo `dsh-plugins` с
-  `packages/dsh-<name>`, где каждый подпакет объявляет свой `dsh.bundle`. Для monorepo запись
-  каталога указывает на подкаталог (`.../tree/main/packages/dsh-tinyasr`), `name` —
-  `owner/repo#dsh-tinyasr`, файл — `owner__repo--packages-dsh-tinyasr.yml`.
-- README-индекс: профиль организации или отдельный репозиторий `dsh-plugins` со списком всех
-  плагинов: название, одна строка описания, статус (Open / Closed), ссылка на npm и на
-  установку. Это удобнее, чем искать по аккаунту.
-- Для закрытых проектов не публикуйте их названия в публичном индексе и не смешивайте с открытым
-  npm-scope; при необходимости используйте отдельный аккаунт.
+- У TinyASR отдельный репозиторий `DrMaks22/dsh-tinyasr` и отдельная запись в публичном каталоге.
+  Его GitHub Pages индекс содержит только `dsh-tinyasr`.
+- Для закрытых проектов не публикуйте их названия в публичном каталоге и не смешивайте их с
+  открытым npm-scope; при необходимости используйте отдельный аккаунт.
 
 ## 7. Настройка GitHub-аккаунта и автоматизация
 
@@ -514,14 +499,13 @@ GitHub Release tarball `npm pack` и укажите его в записи ка�
 4. **npm:** `npm login`, confirm the name is free (`npm view dsh-tinyasr version` returned 404 on
    2026-12-05), keep `files` runtime-only, remove `private: true`, `npm pack --dry-run`,
    `npm publish --access public`, then verify `dist-tags.latest` and that the tarball downloads.
-   `engines.dsh` is recommended but optional; add it once the minimum host version is verified.
+   Keep `engines.dsh` in the manifest and the Discover index in sync.
 5. **Catalog:** PR **one** file `data/plugins/DrMaks22__dsh-tinyasr.yml` (url, name,
    `category: voice`, `description.en`, optional GitHub-hosted `icon` PNG) to
    awesome-dsh-plugin/awesome-dsh-plugin. Do not edit its generated README; do not PR the market
    app. dshmarket picks the entry up automatically (usually within a day).
-6. **Open vs closed:** public repos + npm + catalog entry for open plugins; private repos/local
-   folders/private tarballs for closed ones, which cannot be listed in the public catalog. Use a
-   dedicated GitHub org/README index to keep both worlds apart.
+6. **Open vs closed:** public repo + npm + the plugin's own catalog entry for TinyASR. Private
+   repos, folders and tarballs cannot be listed in the public catalog.
 7. **Hygiene:** 2FA, minimal PAT (`repo`, `workflow`), SSH key, tag → GitHub Release, optional
    tag-triggered npm publish workflow, secret scanning, and a `git status` / `npm pack` review
    before every publish.

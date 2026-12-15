@@ -28,7 +28,7 @@ jobs:
       - name: Build the plugin index
         run: node scripts/make-index.mjs
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: docs
       - id: deployment

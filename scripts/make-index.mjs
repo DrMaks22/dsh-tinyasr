@@ -17,7 +17,7 @@ const commit = process.env.GITHUB_SHA
 
 const index = {
   format: 1,
-  title: { en: 'Dr LMA DSH plugins', ru: 'Плагины Dr LMA для DSH' },
+  title: { en: 'tinyasr for DeepSeek Harness', ru: 'tinyasr для DeepSeek Harness' },
   plugins: [
     {
       name: manifest.name,

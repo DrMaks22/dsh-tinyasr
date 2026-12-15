@@ -50,9 +50,15 @@ test('client half stays inside its declared services and degrades without locale
 
     const registrations = []
     const full = guardedContext(['slots', 'locale'])
-    full.slots.register = options => { registrations.push(options.name); return () => {} }
+    full.slots.register = options => { registrations.push(options); return () => {} }
     loaded.apply(full)
-    assert.deepEqual(registrations, ['plugins.bundle.config', 'conversation.input.overlay'])
+    assert.deepEqual(registrations.map(option => [option.name, option.id ?? option.key]), [
+      ['settings.section', 'tinyasr-voice-input'],
+      ['settings.section.icon', 'tinyasr-voice-input'],
+      ['plugins.row.config', 'dsh-tinyasr#tinyasr-speech-to-text'],
+      ['conversation.input.overlay', 'tinyasr-recovery'],
+    ])
+    assert.equal(registrations[0].label(), 'Голосовой ввод')
     assert.ok(beacons.some(beacon => beacon.url === '/api/tinyasr/client-hello' && beacon.method === 'POST'
       && beacon.body === '{"phase":"applied"}'), 'apply reported only its lifecycle phase')
 
@@ -60,7 +66,7 @@ test('client half stays inside its declared services and degrades without locale
     const narrow = guardedContext(['slots'])
     narrow.slots.register = options => { narrowRegistrations.push(options.name); return () => {} }
     loaded.apply(narrow)
-    assert.deepEqual(narrowRegistrations, ['plugins.bundle.config', 'conversation.input.overlay'], 'degrades when locale is undeclared')
+    assert.deepEqual(narrowRegistrations, registrations.map(option => option.name), 'degrades when locale is undeclared')
   } finally {
     globalThis.window = previousWindow
     globalThis.fetch = previousFetch

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "tinyasr voice input",
-    "description": "Adds a microphone button to the chat composer and transcribes finished recordings on this Mac with tinyasr, offline. Click the microphone between the model selector and Send, speak, then Stop: the text is inserted into the draft. Russian and English are recognized; other CIS languages can be added later. Audio never leaves the computer. When text cleanup is on (the default), the recognized text — never audio — is sent to the model you choose in a connected provider; disable it in the plugin card. Turning the bundle off removes the button."
+    "description": "Transcribes finished Russian and English recordings locally on the DSH host with tinyasr. Click the microphone in the chat composer, speak, then click Stop to insert the text into the draft. With the bundle enabled, open Settings → Voice input to test the engine, choose a language and manage text cleanup or the glossary. When cleanup is on (the default), the transcript and relevant glossary terms, but not audio, are sent to the configured model provider. Turn off cleanup to skip that request. Disabling the bundle turns off its tinyasr recognizer."
   }
 }

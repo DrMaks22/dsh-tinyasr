@@ -38,7 +38,7 @@ icon: https://raw.githubusercontent.com/DrMaks22/dsh-tinyasr/main/icon.png
 Генератор соберёт из YAML такую строку (проверять её вручную не нужно, она генерируется):
 
 ```markdown
-- [dsh-tinyasr — Dr LMA](https://github.com/DrMaks22/dsh-tinyasr) - Offline Russian and English dictation for DeepSeek Harness through the local tinyasr recognizer, with optional model cleanup.
+- [DrMaks22/dsh-tinyasr](https://github.com/DrMaks22/dsh-tinyasr) - Offline Russian and English dictation for DeepSeek Harness through the local tinyasr recognizer, with optional model cleanup. Other CIS languages can be added later.
 ```
 
 Страница плагина на сайте каталога появится как
@@ -48,20 +48,18 @@ icon: https://raw.githubusercontent.com/DrMaks22/dsh-tinyasr/main/icon.png
 ## 3. Описание одним абзацем
 
 **Русский.** dsh-tinyasr добавляет в DeepSeek Harness офлайн-диктовку: кнопка микрофона в поле
-ввода распознаёт готовую запись локальным движком tinyasr прямо на Mac, без
-облака и без скачивания моделей, а необязательная правка моделью DeepSeek исправляет орфографию,
-пунктуацию, числа и написание терминов. Плагин регистрирует провайдер `tinyasr-local`, даёт
-карточку настроек с выбором языка (`auto`, `ru`, `en`), модели правки и
-редактируемым глоссарием, ведёт телеметрию без текста (тайминги, язык, размеры) и поддерживает
-локальный корпус точности для замера WER.
+ввода запускает распознавание готовой записи локальным движком tinyasr на Mac. Необязательная
+правка моделью DeepSeek исправляет орфографию, пунктуацию, числа и написание терминов. Плагин
+регистрирует провайдер `tinyasr-local`; язык (`auto`, `ru`, `en`), модель правки и глоссарий
+настраиваются в **Настройки → Голосовой ввод**. Плагин ведёт телеметрию без текста (тайминги, язык,
+размеры) и поддерживает локальный корпус точности для замера WER.
 
 **English.** dsh-tinyasr brings offline dictation to DeepSeek Harness: the composer microphone
-button transcribes a finished recording with the local tinyasr engine on the
-Mac, with no network and no model downloads, while an optional DeepSeek cleanup pass fixes
-spelling, punctuation, numbers and term spelling. The plugin registers the `tinyasr-local`
-provider, ships a settings card for the recognition language (`auto`, `ru`, `en`),
-the cleanup model and an editable glossary, and writes text-free telemetry (timings, language,
-sizes) plus an optional local accuracy corpus for WER measurements.
+starts local transcription of a finished recording with tinyasr on the Mac. An optional DeepSeek
+cleanup pass fixes spelling, punctuation, numbers and terms. The plugin registers the
+`tinyasr-local` provider. In **Settings → Voice input**, users can choose the recognition language
+(`auto`, `ru`, `en`) and cleanup model, and edit the glossary. The plugin writes text-free telemetry
+(timings, language, sizes) and supports an optional local accuracy corpus for WER measurements.
 
 ## 4. Почему стоит поставить (3 пункта)
 
