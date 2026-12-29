@@ -199,11 +199,12 @@ TinyASR больше не копирует мобильный файл: в нё�
 
 ## Требования
 
-- DeepSeek Harness, удовлетворяющий `^0.4.0-rc.1` (проверенная версия — `0.4.0-rc.1`), и macOS на
-  Apple Silicon (arm64).
+- DeepSeek Harness, удовлетворяющий `^0.4.0-rc.1` (проверенная версия — `0.4.0-rc.1`);
+- Нативный tinyasr, собранный для вашей ОС: Windows x86_64 проверен через Rust target
+  `x86_64-pc-windows-gnullvm`; для macOS нужны бинарники, собранные локально.
 - Штатный bundle `@deepseek-ai/dsh-experimental-voice-input-bundle`, включённый раньше `dsh-tinyasr`;
   остальные пакеты `@deepseek-ai/dsh-experimental-*` поставляются самим DSH.
-- Бинарники `tinyasr-cli` и, для резидентного режима, `tinyasr-serve`.
+- Бинарники `tinyasr-cli` и, для резидентного режима, `tinyasr-serve` (на Windows — с расширением `.exe`).
 - Модели tinyasr и `silero_vad.onnx.gz` (GPL-3.0, локально; в npm-пакет не входят).
 
 ## Ограничения
