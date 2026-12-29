@@ -47,6 +47,9 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
 пользователь задаёт у себя. `index.js` требует, чтобы `binary`, `model` и `vad` были абсолютными
 путями, поэтому заглушки должны выглядеть как абсолютные:
 
+Штатный voice-input bundle должен быть включён раньше `dsh-tinyasr`; ниже показаны собственная
+строка провайдера и целевые переопределения существующих строк.
+
 ```yaml
 - insert:
     - id: tinyasr-speech-to-text
@@ -66,6 +69,15 @@ npm-пакет и каталог плагинов DSH (awesome-dsh-plugin → ds
         polishProvider: deepseek-account
         polishModel: deepseek-flash
         resident: true
+- id: speech-to-text
+  config:
+    defaultProvider: tinyasr-local
+    language: auto
+    autoOrder: [tinyasr-local, deepseek-asr, sensevoice-local]
+- id: api-speech-to-text
+  config:
+    maxDurationSeconds: 300
+    maxAudioBytes: 16777216
 ```
 
 `serveBinary` по умолчанию берётся как `dirname(binary)/tinyasr-serve`; `cacheDir` — как
@@ -268,11 +280,9 @@ dsh plugin --profile <test-profile> add dsh-tinyasr
 > Declare the DSH releases the bundle supports with an `engines.dsh` SemVer range … without
 > `engines.dsh`, they check its `@deepseek-ai/dsh*` peer dependency ranges instead.
 
-В манифесте указан диапазон `^0.3.0-rc.2`. Он допускает `0.3.0-rc.2`, последующие предварительные
-версии `0.3.0` и стабильные выпуски `0.3.x`, но не предварительные выпуски с другой базовой
-версией, например `0.3.1-rc.1`. Проверенная версия DSH — `0.3.0-rc.2`; принятие диапазоном не
-означает, что все остальные выпуски проверены. Генератор индекса берёт `versions[].engines.dsh`
-из манифеста.
+В манифесте указан диапазон `^0.4.0-rc.1`. Он допускает `0.4.0-rc.1` и последующие совместимые
+выпуски `0.4.x`. Проверенная версия DSH — `0.4.0-rc.1`; принятие диапазоном не означает, что все
+остальные выпуски проверены. Генератор индекса берёт `versions[].engines.dsh` из манифеста.
 
 ## 5. Маркетплейс DSH: awesome-dsh-plugin → dshmarket
 

@@ -9,20 +9,10 @@
 # checkout in the README contains the model files and Silero VAD. Point `model`
 # to the chosen file, or create the `models/tinyasr.tzf.gz` alias as documented.
 # Set machine-specific paths in the profile override or a local linked bundle.
+# The official voice-input bundle must be enabled before this bundle. It owns
+# speech-to-text, api-speech-to-text, and ui-voice-input; this bundle inserts
+# only its provider and targets those existing rows instead of duplicating them.
 - insert:
-    - id: speech-to-text
-      name: '@deepseek-ai/dsh-experimental-speech-to-text'
-      config:
-        defaultProvider: tinyasr-local
-        language: auto
-    - id: api-speech-to-text
-      name: '@deepseek-ai/dsh-experimental-api-speech-to-text'
-      config:
-        # Longer than the built-in 120 s default: dictations often run longer.
-        maxDurationSeconds: 300
-        maxAudioBytes: 16777216
-    - id: ui-voice-input
-      name: '@deepseek-ai/dsh-experimental-client-ui-voice-input'
     - id: tinyasr-speech-to-text
       name: dsh-tinyasr
       config:
@@ -55,3 +45,14 @@
           - DeepSeek Harness
           - DeepSeek
           - Zipformer
+- id: speech-to-text
+  config:
+    defaultProvider: tinyasr-local
+    language: auto
+    # Keep the shipped automatic providers, with the offline provider first.
+    autoOrder: [tinyasr-local, deepseek-asr, sensevoice-local]
+- id: api-speech-to-text
+  config:
+    # Longer than the built-in 120 s default: dictations often run longer.
+    maxDurationSeconds: 300
+    maxAudioBytes: 16777216
