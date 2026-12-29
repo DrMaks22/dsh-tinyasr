@@ -65,6 +65,11 @@ dsh plugin --profile <profile> add dsh-tinyasr
 подойдёт установка из каталога `dsh-tinyasr` — при этом DSH линкует checkout, и `files` не
 фильтрует содержимое.
 
+Перед установкой tinyasr включите штатный bundle
+`@deepseek-ai/dsh-experimental-voice-input-bundle` и разместите его в `dsh.profile.bundles`
+раньше `dsh-tinyasr`. Штатный bundle предоставляет сервис распознавания, API и UI; плагин
+регистрирует только `tinyasr-local` и переопределяет существующие строки, не создавая дубликаты.
+
 ### 3. Укажите пути к бинарнику и моделям
 
 Опубликованный шаблон использует `/opt/tinyasr`: замените этот префикс на каталог, где вы собрали
@@ -194,10 +199,12 @@ TinyASR больше не копирует мобильный файл: в нё�
 
 ## Требования
 
-- DeepSeek Harness, удовлетворяющий `^0.3.0-rc.2` (проверенная версия — `0.3.0-rc.2`), и macOS на
-  Apple Silicon (arm64).
-- Штатные пакеты `@deepseek-ai/dsh-experimental-*`, поставляемые самим DSH.
-- Бинарники `tinyasr-cli` и, для резидентного режима, `tinyasr-serve`.
+- DeepSeek Harness, удовлетворяющий `^0.4.0-rc.1` (проверенная версия — `0.4.0-rc.1`);
+- Нативный tinyasr, собранный для вашей ОС: Windows x86_64 проверен через Rust target
+  `x86_64-pc-windows-gnullvm`; для macOS нужны бинарники, собранные локально.
+- Штатный bundle `@deepseek-ai/dsh-experimental-voice-input-bundle`, включённый раньше `dsh-tinyasr`;
+  остальные пакеты `@deepseek-ai/dsh-experimental-*` поставляются самим DSH.
+- Бинарники `tinyasr-cli` и, для резидентного режима, `tinyasr-serve` (на Windows — с расширением `.exe`).
 - Модели tinyasr и `silero_vad.onnx.gz` (GPL-3.0, локально; в npm-пакет не входят).
 
 ## Ограничения

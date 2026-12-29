@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. The public package starts at 1.2.0.
 
+## 1.14.0 — 29 December 2026
+
+- Declare support for DSH `^0.4.0-rc.1`; the live Host and Client contracts used by the plugin
+  remain compatible with `0.4.0-rc.1`.
+- Compose with the official voice-input bundle without inserting duplicate service, API, or UI rows.
+  Register only `tinyasr-local` and target the existing speech/API rows; automatic selection keeps
+  the shipped providers and puts the offline provider first.
+- Document the required bundle ordering and update the publishing compatibility guide.
+
 ## 1.13.0 — 15 December 2026
 
 - Find language, text cleanup, and the term glossary under **Settings → Voice input**.
